@@ -27,15 +27,18 @@
       <a href="#/gioca" data-r="gioca"><i>🗺️</i><b>Missioni</b></a>
       <a href="#/personaggi" data-r="personaggi"><i>🧙</i><b>Eroi</b></a>
       <a href="#/negozio" data-r="negozio"><i>🛒</i><b>Negozio</b></a>
+      <a href="#/pet" data-r="pet"><i>🐾</i><b>Pet</b></a>
+      <a href="#/pass" data-r="pass"><i>⭐</i><b>Pass</b></a>
       <a href="#/gilde" data-r="gilde"><i>🛡️</i><b>Gilde</b></a>
       <a href="#/classifica" data-r="classifica"><i>🏆</i><b>Classifica</b></a>
       <a href="#/cerca" data-r="cerca"><i>🔍</i><b>Cerca</b></a>
-      <a href="#/database" data-r="database"><i>🗄️</i><b>Database</b></a>
     </nav>
     <div class="top-actions">
-      <span class="coin-pill" id="coinPill">🪙 0</span>
+      <a class="pass-pill" id="passPill" href="#/pass" title="Pass battaglia">⭐ 1</a>
+      <span class="coin-pill" id="coinPill"></span>
       <button class="icon-btn hidden" id="installBtn" title="Installa l'app">📲</button>
       <button class="icon-btn" id="soundBtn" title="Audio on/off">🔊</button>
+      <button class="icon-btn" id="setBtn" title="Impostazioni">⚙️</button>
     </div>
   </header>
 
@@ -45,6 +48,7 @@
 
   <noscript><p style="color:#fff;text-align:center">Per giocare serve JavaScript attivo.</p></noscript>
   <script src="db.js"></script>
+  <script src="gfx.js"></script>
   <script src="game.js"></script>
   <script src="app.js"></script>
 </body>

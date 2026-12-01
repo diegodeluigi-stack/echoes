@@ -3,10 +3,10 @@
 > **Il videogioco in cui il tuo passato combatte al tuo fianco.**
 > Progetto individuale "Progettare un database" — Classe 5G · Informatica · **Tema A: Videogioco online**
 
-ECHOES è una **PWA** (app web installabile su telefono e PC) che contiene un videogioco d'azione completo
-e mostra tutti i dati del gioco organizzati secondo le entità del **diagramma E/R**.
+ECHOES è una **PWA** (app web installabile su telefono e PC) con un videogioco d'azione completo.
+Tutti i dati del gioco sono organizzati secondo le entità del **diagramma E/R**.
 
-🎮 **Gioca online:** `https://<tuo-username>.github.io/<nome-repo>/` *(vedi "Pubblicazione" più sotto)*
+🎮 **Gioca online:** https://diegodeluigi-stack.github.io/echoes/
 
 ![Diagramma E/R](er-diagram.png)
 
@@ -14,89 +14,86 @@ e mostra tutti i dati del gioco organizzati secondo le entità del **diagramma E
 
 ## 💡 L'idea originale: l'Eco
 
-Il gioco registra continuamente gli ultimi secondi dei tuoi movimenti (vedi la scia tratteggiata dietro all'eroe).
-Premendo **SPAZIO** (o il pulsante 🌀 su telefono) nasce la tua **Eco**: un clone fantasma che
-**ripete esattamente il percorso che hai fatto**, spara insieme a te, para i proiettili nemici e alla fine **esplode**.
-I nemici sconfitti dall'Eco valgono **doppi punti**. Così ogni movimento diventa una strategia:
-"dove passo adesso è dove la mia Eco combatterà tra poco".
+- **Spari solo quando sei fermo**: in automatico, al nemico più vicino (il mirino rosso ti mostra il bersaglio).
+- Il gioco registra gli ultimi secondi dei tuoi movimenti (la scia tratteggiata).
+- Premendo **SPAZIO** (o 🌀 sul telefono) nasce la tua **Eco**: un clone fantasma che **ripete il percorso che hai fatto**.
+  L'Eco **spara anche mentre ti muovi**, para i proiettili nemici e alla fine **esplode**.
 
-## 🕹️ Come si gioca
+Strategia: corri per schivare e lascia combattere il tuo passato. I nemici sconfitti dall'Eco valgono **doppi punti**.
+
+## 🕹️ Comandi
 
 | Azione | PC | Telefono |
 |---|---|---|
 | Muoversi | `WASD` o frecce | trascina il dito (joystick virtuale) |
-| Sparare | automatico al nemico più vicino | automatico |
+| Sparare | resta **fermo** | lascia il dito |
 | Creare l'Eco | `SPAZIO` (o `E`) | pulsante 🌀 |
+| Scegliere un potenziamento | clic o tasti `1` `2` `3` | tocco |
 | Pausa | `P` / `Esc` | pulsante ⏸ |
 
-- 6 missioni a difficoltà crescente, ognuna con ondate di nemici e **3 obiettivi** (= 3 stelle)
-- Tra un'ondata e l'altra scegli **1 potenziamento su 3** (stile roguelite)
-- 3 classi di eroe (Guerriero, Mago, Arciere) con armi diverse
-- Missione finale con il boss **Re Clessidra**
-- Monete ed esperienza: l'eroe sale di livello, compri oggetti nei negozi e li equipaggi
-- Gilde con bonus monete, classifica, ricerca, effetti sonori sintetizzati
+## ✨ Contenuti
 
-## 📱 Pagine dell'app
-
-| Pagina | Cosa mostra | Entità coinvolte |
-|---|---|---|
-| **Home** | giocatore, eroe attivo, accesso rapido | Giocatore, Personaggio, Gilda |
-| **Missioni** (elenco) | missioni, obiettivi, nemici, stelle | Missione, Obiettivo, Comparsa, Nemico, Partita |
-| **Partita** | il gioco | tutte; a fine partita salva Partita + Abbattimenti |
-| **Eroi** (elenco + **dettaglio**) | statistiche, inventario, storico partite | Personaggio + Guerriero/Mago/Arciere, Inventario, Oggetto, Partita |
-| **Negozio** | 3 negozi, catalogo, acquisti | Negozio, Catalogo, Oggetto, Acquisto |
-| **Gilde** (elenco + dettaglio) | membri, punteggi, unisciti/fonda | Gilda, Giocatore |
-| **Classifica** | migliori partite e giocatori | Partita, Personaggio, Giocatore, Missione |
-| **Cerca** | ricerca in tutte le entità | tutte |
-| **Database** | diagramma E/R, attributi e record di ogni tabella | tutte |
+- **6 classi di eroe**, ognuna con la sua arma e il suo attributo speciale:
+  - Guerriero (asce)
+  - Mago (sfere a ricerca)
+  - Arciere (frecce e colpi critici)
+  - Ninja (shuriken che rimbalzano)
+  - Paladino (martello sacro e cura)
+  - Alchimista (pozioni esplosive)
+- **25 oggetti** in 4 slot (arma, armatura, elmo, accessorio) e 4 rarità.
+  - Si vedono addosso all'eroe e si **potenziano** fino a ★★★★★.
+  - Alcuni hanno effetti speciali: critico, magnete, rigenerazione, fortuna, Eco più veloce.
+- **Punti abilità**: 2 per ogni livello, da spendere in vita, attacco, velocità o nell'attributo della classe.
+- **20 cosmetici** (cappelli, scie, aure) per l'aspetto dell'eroe, venduti nel Guardaroba o sbloccati col Pass.
+- **Forzieri casuali** sulla mappa, di legno, argento o magici. Contengono oggetti veri, che restano nell'inventario dopo la partita.
+- **Nemici élite** con corona: hanno più vita e lasciano un forziere quando vengono sconfitti.
+- **Pet**: si comprano **uova** (con probabilità diverse per ogni rarità) e si schiudono con un'animazione. Ci sono 10 specie.
+  - Il pet ti segue in battaglia e ti aiuta: graffia, raccoglie monete, para i colpi, cura, sputa fuoco, ti fa rinascere…
+  - Sale di livello mentre giochi.
+- **Potenziamenti a rarità** tra un'ondata e l'altra: carte comuni, rare, epiche o leggendarie, con la possibilità di cambiarle.
+- **Missioni giornaliere**: 3 sfide nuove ogni giorno.
+- **Pass battaglia a 100 livelli**: avanza con l'XP e dà monete, oggetti, uova e cosmetici esclusivi.
+- 6 missioni con boss finale, gilde, classifica, ricerca, effetti sonori, coriandoli, vibrazione su telefono, impostazioni.
 
 ## 🗄️ Il database
 
 | Requisito della consegna | Soluzione |
 |---|---|
-| ≥ 10 entità | **10 entità + 3 sotto-entità**: Giocatore, Gilda, Personaggio (Guerriero, Mago, Arciere), Oggetto, Negozio, Acquisto, Missione, Obiettivo, Nemico, Partita |
-| ≥ 2 relazioni N:M | **4**: Inventario (Personaggio–Oggetto), Catalogo (Negozio–Oggetto), Comparsa (Missione–Nemico), Abbattimento (Partita–Nemico) |
-| 1 generalizzazione | **Personaggio → Guerriero / Mago / Arciere** (totale, esclusiva) |
+| ≥ 10 entità | **16 entità + 6 sotto-entità** |
+| ≥ 2 relazioni N:M | **8**: Inventario, Catalogo, Comparsa, Abbattimento, Bottino, Guardaroba, Progresso, Riscatto |
+| 1 generalizzazione | **Personaggio → Guerriero / Mago / Arciere / Ninja / Paladino / Alchimista** (totale, esclusiva) |
 | 1 entità debole | **Obiettivo**, identificata da `id_missione + numero` |
 
-- Elenco completo di entità, attributi (tipo, chiave, obbligatorio/opzionale) e cardinalità: **[ER.md](ER.md)**
-- Diagramma E/R: **[er-diagram.svg](er-diagram.svg)**
-- Schema logico SQL (CREATE TABLE con chiavi e vincoli): **[schema.sql](schema.sql)**
+- Entità, attributi (tipo, chiave, obbligatorio/opzionale) e cardinalità: **[ER.md](ER.md)**
+- Diagramma principale: **[er-diagram.svg](er-diagram.svg)**
+- Estensioni (pet, pass, cosmetici, sfide): **[er-estensioni.svg](er-estensioni.svg)**
+- Schema logico SQL: **[schema.sql](schema.sql)**
 
-Nell'app i dati sono salvati nel browser (`localStorage`) con **la stessa struttura delle tabelle SQL**:
-ogni entità è un array di record con le stesse colonne e chiavi esterne. La pagina **Database** li mostra dal vivo,
-e si possono esportare in JSON. Gli altri giocatori in classifica sono dati dimostrativi pre-caricati.
+I dati sono salvati nel browser (`localStorage`) con **la stessa struttura delle tabelle SQL**: le colonne e le chiavi esterne sono le stesse.
+Gli altri giocatori in classifica sono dati dimostrativi.
 
-## 🧱 Struttura del progetto
+> 🔒 La pagina tecnica **Database**, con le tabelle dal vivo e i diagrammi, è **nascosta ai giocatori**: nel menu non c'è nessun link.
+> Per mostrarla in presentazione apri `https://diegodeluigi-stack.github.io/echoes/#/database`.
+
+## 🧱 File del progetto
 
 ```
 index.html              pagina unica dell'app (SPA)
 manifest.webmanifest    manifest PWA (nome, icone, colori)
-sw.js                   service worker: cache offline + installabilità
+sw.js                   service worker: funziona offline e si installa
 style.css               grafica (tema "candy arcade", responsive)
 db.js                   schema E/R, dati iniziali, funzioni del database
-game.js                 motore di gioco su <canvas> (fisica, nemici, Eco, disegno, audio)
-app.js                  router, pagine, interfaccia, collegamento gioco ⇄ database
-icon*.png / icon.svg    icone dell'app
-er-diagram.svg/.png     diagramma E/R · ER.md: entità e attributi
-schema.sql              schema SQL
+gfx.js                  grafica disegnata via codice: eroi, armi, monete, pet, uova, forzieri, cappelli
+game.js                 motore di gioco (Eco, nemici, forzieri, pet, potenziamenti)
+app.js                  pagine e interfaccia
+icon*.png, icon.svg     icone dell'app
+er-diagram.*, er-estensioni.*, ER.md, schema.sql   documentazione del database
 ```
 
-Tecnologie: **HTML5, CSS3, JavaScript puro** (nessuna libreria, nessun build). Grafica disegnata via codice su Canvas 2D,
-suoni generati con la Web Audio API.
+Tecnologie: **HTML5, CSS3 e JavaScript puro**, senza librerie e senza build.
+Tutta la grafica è disegnata da codice su Canvas 2D e i suoni sono generati con la Web Audio API.
 
-## 🚀 Pubblicazione su GitHub Pages
+## 🚀 Pubblicazione
 
-1. Crea un nuovo repository su GitHub (es. `echoes`) e carica tutti i file di questa cartella.
-2. Nel repository: **Settings → Pages → Build and deployment → Source: "Deploy from a branch"**,
-   Branch: `main`, cartella `/ (root)` → **Save**.
-3. Dopo 1-2 minuti l'app è online su `https://<tuo-username>.github.io/echoes/`.
-4. Aprila dal telefono e scegli **"Aggiungi a schermata Home" / "Installa app"**.
-
-Per provarla in locale serve un piccolo server (il service worker non funziona aprendo il file direttamente):
-
-```bash
-python3 -m http.server 8000
-```
-
-poi apri `http://localhost:8000`.
+GitHub Pages: **Settings → Pages → Deploy from a branch → `main` / `(root)`**.
+Tutti i file stanno nella cartella principale, senza sottocartelle.

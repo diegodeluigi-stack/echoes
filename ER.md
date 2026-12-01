@@ -1,19 +1,19 @@
-# ECHOES · Entità, attributi e relazioni
+# ECHOES · Entità, attributi e relazioni (v2)
 
-Documento generato dallo schema dell'app (`js/db.js`). Diagramma: [er-diagram.svg](er-diagram.svg).
+Generato dallo schema dell'app (`db.js`). Diagrammi: [er-diagram.svg](er-diagram.svg) (principale) e [er-estensioni.svg](er-estensioni.svg) (pet, pass, cosmetici, sfide).
 
 ## Requisiti della consegna
 
 | Requisito | Come è soddisfatto |
 |---|---|
-| Almeno 10 entità | 10 entità + 3 sotto-entità: Giocatore, Gilda, Personaggio (Guerriero, Mago, Arciere), Oggetto, Negozio, Acquisto, Missione, Obiettivo, Nemico, Partita |
-| 2 relazioni N:M | 4: Inventario, Catalogo, Comparsa, Abbattimento |
-| 1 generalizzazione | Personaggio → Guerriero / Mago / Arciere (totale, esclusiva) |
+| Almeno 10 entità | 16 entità + 6 sotto-entità |
+| 2 relazioni N:M | 8: Inventario, Catalogo, Comparsa, Abbattimento, Bottino, Guardaroba, Progresso, Riscatto |
+| 1 generalizzazione | Personaggio → Guerriero / Mago / Arciere / Ninja / Paladino / Alchimista (totale, esclusiva) |
 | 1 entità debole | Obiettivo, identificata da Missione + numero |
 
 ## Giocatore
 
-*Entità* — L'account di chi gioca. Può far parte di una gilda.
+*Entità* — L'account di chi gioca.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
@@ -23,12 +23,14 @@ Documento generato dallo schema dell'app (`js/db.js`). Diagramma: [er-diagram.sv
 | avatar | VARCHAR(8) |  | sì |
 | data_iscrizione | DATE |  | sì |
 | monete | INTEGER ≥ 0 |  | sì |
+| pass_xp | INTEGER ≥ 0 |  | sì |
 | id_gilda | INTEGER | FK → Gilda | no |
 | ruolo_gilda | ENUM('capo','membro') |  | no |
+| id_compagno_attivo | INTEGER | FK → Compagno | no |
 
 ## Gilda
 
-*Entità* — Gruppo di giocatori. I membri ottengono +10% monete.
+*Entità* — Gruppo di giocatori (+10% monete).
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
@@ -42,69 +44,103 @@ Documento generato dallo schema dell'app (`js/db.js`). Diagramma: [er-diagram.sv
 
 ## Personaggio
 
-*Entità (padre della generalizzazione)* — Eroe controllato da un giocatore. Generalizzazione totale ed esclusiva in Guerriero, Mago, Arciere.
+*Entità (padre della generalizzazione)* — Eroe di un giocatore. Generalizzazione totale ed esclusiva in 6 classi.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
 | id | INTEGER | PK | sì |
 | nome | VARCHAR(30) |  | sì |
-| tipo | ENUM('guerriero','mago','arciere') | discriminatore | sì |
+| tipo | ENUM(6 classi) | discriminatore | sì |
 | livello | INTEGER |  | sì |
 | esperienza | INTEGER |  | sì |
+| punti_abilita | INTEGER |  | sì |
 | hp_max | INTEGER |  | sì |
 | attacco | INTEGER |  | sì |
 | velocita | DECIMAL(3,1) |  | sì |
 | colore | CHAR(7) |  | sì |
 | data_creazione | DATE |  | sì |
+| cosm_cappello | INTEGER | FK → Cosmetico | no |
+| cosm_scia | INTEGER | FK → Cosmetico | no |
+| cosm_aura | INTEGER | FK → Cosmetico | no |
 | id_giocatore | INTEGER | FK → Giocatore | sì |
 
 ## Guerriero
 
-*Sotto-entità (ISA Personaggio)* — Molta vita, lancia asce che perforano. La forza aumenta il danno.
+*Sotto-entità (ISA Personaggio)* — Asce che perforano.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
-| id_personaggio | INTEGER | PK, FK → Personaggio | sì |
+| id_personaggio | INTEGER | PK, FK | sì |
 | forza | INTEGER |  | sì |
 
 ## Mago
 
-*Sotto-entità (ISA Personaggio)* — Sfere magiche a ricerca. Il mana aumenta il danno delle sfere.
+*Sotto-entità (ISA Personaggio)* — Sfere a ricerca.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
-| id_personaggio | INTEGER | PK, FK → Personaggio | sì |
+| id_personaggio | INTEGER | PK, FK | sì |
 | mana | INTEGER |  | sì |
 
 ## Arciere
 
-*Sotto-entità (ISA Personaggio)* — Frecce velocissime. La precisione aumenta la probabilità di colpo critico.
+*Sotto-entità (ISA Personaggio)* — Frecce e critici.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
-| id_personaggio | INTEGER | PK, FK → Personaggio | sì |
+| id_personaggio | INTEGER | PK, FK | sì |
 | precisione | INTEGER |  | sì |
+
+## Ninja
+
+*Sotto-entità (ISA Personaggio)* — Shuriken che rimbalzano.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id_personaggio | INTEGER | PK, FK | sì |
+| agilita | INTEGER |  | sì |
+
+## Paladino
+
+*Sotto-entità (ISA Personaggio)* — Martello sacro e rigenerazione.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id_personaggio | INTEGER | PK, FK | sì |
+| fede | INTEGER |  | sì |
+
+## Alchimista
+
+*Sotto-entità (ISA Personaggio)* — Pozioni esplosive ad area.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id_personaggio | INTEGER | PK, FK | sì |
+| alchimia | INTEGER |  | sì |
 
 ## Oggetto
 
-*Entità* — Equipaggiamento che modifica le statistiche del personaggio.
+*Entità* — Arma, armatura, elmo o accessorio.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
 | id | INTEGER | PK | sì |
 | nome | VARCHAR(40) | UNIQUE | sì |
-| tipo | ENUM('arma','armatura','accessorio') |  | sì |
+| tipo | ENUM('arma','armatura','elmo','accessorio') |  | sì |
 | rarita | ENUM('comune','raro','epico','leggendario') |  | sì |
-| icona | VARCHAR(8) |  | sì |
+| forma | VARCHAR(20) |  | sì |
+| colore | CHAR(7) |  | sì |
+| colore2 | CHAR(7) |  | sì |
 | bonus_attacco | INTEGER |  | sì |
 | bonus_hp | INTEGER |  | sì |
 | bonus_velocita | DECIMAL(3,1) |  | sì |
 | bonus_cadenza | DECIMAL(3,2) |  | sì |
+| effetto | ENUM('critico','magnete','eco','rigenera','fortuna') |  | no |
 | descrizione | VARCHAR(200) |  | no |
 
 ## Negozio
 
-*Entità* — Bottega che vende oggetti a un certo prezzo.
+*Entità* — Bottega di oggetti.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
@@ -116,7 +152,7 @@ Documento generato dallo schema dell'app (`js/db.js`). Diagramma: [er-diagram.sv
 
 ## Acquisto
 
-*Entità* — Storico: quale giocatore ha comprato quale oggetto, in quale negozio.
+*Entità* — Storico acquisti di oggetti.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
@@ -129,7 +165,7 @@ Documento generato dallo schema dell'app (`js/db.js`). Diagramma: [er-diagram.sv
 
 ## Missione
 
-*Entità* — Livello giocabile composto da ondate di nemici.
+*Entità* — Livello con ondate di nemici.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
@@ -145,20 +181,20 @@ Documento generato dallo schema dell'app (`js/db.js`). Diagramma: [er-diagram.sv
 
 ## Obiettivo
 
-*Entità DEBOLE (dipende da Missione)* — Ogni obiettivo esiste solo dentro la sua missione: chiave = id_missione + numero. Ogni obiettivo raggiunto vale una stella.
+*Entità DEBOLE (dipende da Missione)* — Chiave = id_missione + numero. Ogni obiettivo vale una stella.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
 | id_missione | INTEGER | PK, FK → Missione | sì |
 | numero | INTEGER | PK (parziale) | sì |
 | descrizione | VARCHAR(120) |  | sì |
-| tipo | ENUM('completa','uccisioni','eco','raccogli','intatto','tempo') |  | sì |
+| tipo | ENUM(...) |  | sì |
 | target | INTEGER |  | sì |
 | id_nemico | INTEGER | FK → Nemico | no |
 
 ## Nemico
 
-*Entità* — Tipo di mostro (bestiario).
+*Entità* — Bestiario.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
@@ -167,14 +203,14 @@ Documento generato dallo schema dell'app (`js/db.js`). Diagramma: [er-diagram.sv
 | hp | INTEGER |  | sì |
 | danno | INTEGER |  | sì |
 | velocita | DECIMAL(3,1) |  | sì |
-| comportamento | ENUM('insegui','zigzag','tank','fantasma','sparatore','boss') |  | sì |
+| comportamento | ENUM(...) |  | sì |
 | punti | INTEGER |  | sì |
 | exp | INTEGER |  | sì |
 | colore | CHAR(7) |  | sì |
 
 ## Partita
 
-*Entità* — Una partita giocata da un personaggio su una missione.
+*Entità* — Una partita giocata.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
@@ -185,51 +221,184 @@ Documento generato dallo schema dell'app (`js/db.js`). Diagramma: [er-diagram.sv
 | esito | ENUM('vittoria','sconfitta') |  | sì |
 | stelle | INTEGER 0-3 |  | sì |
 | monete_raccolte | INTEGER |  | sì |
+| forzieri_aperti | INTEGER |  | sì |
 | id_personaggio | INTEGER | FK → Personaggio | sì |
 | id_missione | INTEGER | FK → Missione | sì |
 
-## Inventario
+## Cosmetico
 
-*Relazione N:M Personaggio ↔ Oggetto* — Oggetti posseduti da ogni personaggio (max 3 equipaggiati).
+*Entità* — Cappelli, scie e aure per personalizzare gli eroi.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
-| id_personaggio | INTEGER | PK, FK → Personaggio | sì |
-| id_oggetto | INTEGER | PK, FK → Oggetto | sì |
+| id | INTEGER | PK | sì |
+| nome | VARCHAR(40) | UNIQUE | sì |
+| tipo | ENUM('cappello','scia','aura') |  | sì |
+| forma | VARCHAR(20) |  | sì |
+| colore | VARCHAR(10) |  | sì |
+| rarita | ENUM(...) |  | sì |
+| prezzo | INTEGER |  | no |
+| solo_pass | BOOLEAN |  | sì |
+
+## Specie
+
+*Entità* — Tipi di pet che possono nascere dalle uova.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id | INTEGER | PK | sì |
+| nome | VARCHAR(40) | UNIQUE | sì |
+| forma | VARCHAR(20) |  | sì |
+| rarita | ENUM(...) |  | sì |
+| colore | CHAR(7) |  | sì |
+| colore2 | CHAR(7) |  | sì |
+| abilita | ENUM('attacca','raccoglie','velocita','scudo','fortuna','eco','cura','fuoco','arcobaleno','rinascita') |  | sì |
+| valore | DECIMAL(5,2) |  | sì |
+| descrizione | VARCHAR(120) |  | sì |
+
+## Uovo
+
+*Entità* — Uova acquistabili: ognuna ha probabilità diverse per rarità.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id | INTEGER | PK | sì |
+| nome | VARCHAR(40) | UNIQUE | sì |
+| prezzo | INTEGER |  | sì |
+| colore | CHAR(7) |  | sì |
+| colore2 | CHAR(7) |  | sì |
+| motivo | VARCHAR(10) |  | sì |
+| prob_comune | INTEGER % |  | sì |
+| prob_raro | INTEGER % |  | sì |
+| prob_epico | INTEGER % |  | sì |
+| prob_leggendario | INTEGER % |  | sì |
+
+## Compagno
+
+*Entità* — Pet posseduto da un giocatore, nato da un uovo.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id | INTEGER | PK | sì |
+| nome | VARCHAR(30) |  | sì |
+| livello | INTEGER 1-10 |  | sì |
+| esperienza | INTEGER |  | sì |
+| data_schiusa | DATETIME |  | sì |
+| id_giocatore | INTEGER | FK → Giocatore | sì |
+| id_specie | INTEGER | FK → Specie | sì |
+| id_uovo | INTEGER | FK → Uovo | no |
+
+## Sfida
+
+*Entità* — Catalogo delle missioni giornaliere.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id | INTEGER | PK | sì |
+| descrizione | VARCHAR(100) |  | sì |
+| tipo | ENUM(...) |  | sì |
+| target | INTEGER |  | sì |
+| id_nemico | INTEGER | FK → Nemico | no |
+| ricompensa_monete | INTEGER |  | sì |
+| ricompensa_xp | INTEGER |  | sì |
+
+## LivelloPass
+
+*Entità* — I 100 livelli del pass battaglia e le loro ricompense.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| numero | INTEGER 1-100 | PK | sì |
+| xp_richiesta | INTEGER |  | sì |
+| ricompensa_tipo | ENUM('monete','oggetto','cosmetico','uovo') |  | sì |
+| id_ricompensa | INTEGER |  | no |
 | quantita | INTEGER |  | sì |
+
+## Inventario
+
+*Relazione N:M Personaggio ↔ Oggetto* — Oggetti posseduti (1 equipaggiato per slot) e livello di potenziamento.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id_personaggio | INTEGER | PK, FK | sì |
+| id_oggetto | INTEGER | PK, FK | sì |
+| quantita | INTEGER |  | sì |
+| livello | INTEGER 1-5 |  | sì |
 | equipaggiato | BOOLEAN |  | sì |
 
 ## Catalogo
 
-*Relazione N:M Negozio ↔ Oggetto* — Quali oggetti vende ogni negozio e a che prezzo.
+*Relazione N:M Negozio ↔ Oggetto* — Cosa vende ogni negozio.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
-| id_negozio | INTEGER | PK, FK → Negozio | sì |
-| id_oggetto | INTEGER | PK, FK → Oggetto | sì |
+| id_negozio | INTEGER | PK, FK | sì |
+| id_oggetto | INTEGER | PK, FK | sì |
 | prezzo | INTEGER |  | sì |
 | scorta | INTEGER |  | no |
 
 ## Comparsa
 
-*Relazione N:M Missione ↔ Nemico* — Quali nemici compaiono in ogni ondata di una missione.
+*Relazione N:M Missione ↔ Nemico* — Nemici per ondata.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
-| id_missione | INTEGER | PK, FK → Missione | sì |
-| id_nemico | INTEGER | PK, FK → Nemico | sì |
+| id_missione | INTEGER | PK, FK | sì |
+| id_nemico | INTEGER | PK, FK | sì |
 | ondata | INTEGER | PK | sì |
 | quantita | INTEGER |  | sì |
 
 ## Abbattimento
 
-*Relazione N:M Partita ↔ Nemico* — Quanti nemici di ogni tipo sono stati sconfitti in una partita.
+*Relazione N:M Partita ↔ Nemico* — Nemici sconfitti in una partita.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
-| id_partita | INTEGER | PK, FK → Partita | sì |
-| id_nemico | INTEGER | PK, FK → Nemico | sì |
+| id_partita | INTEGER | PK, FK | sì |
+| id_nemico | INTEGER | PK, FK | sì |
 | quantita | INTEGER |  | sì |
+
+## Bottino
+
+*Relazione N:M Partita ↔ Oggetto* — Oggetti trovati nei forzieri durante una partita.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id_partita | INTEGER | PK, FK | sì |
+| id_oggetto | INTEGER | PK, FK | sì |
+| quantita | INTEGER |  | sì |
+
+## Guardaroba
+
+*Relazione N:M Giocatore ↔ Cosmetico* — Cosmetici sbloccati.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id_giocatore | INTEGER | PK, FK | sì |
+| id_cosmetico | INTEGER | PK, FK | sì |
+| data | DATE |  | sì |
+
+## Progresso
+
+*Relazione N:M Giocatore ↔ Sfida* — Missioni giornaliere assegnate e loro avanzamento.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id_giocatore | INTEGER | PK, FK | sì |
+| id_sfida | INTEGER | PK, FK | sì |
+| data | DATE | PK | sì |
+| progresso | INTEGER |  | sì |
+| riscattata | BOOLEAN |  | sì |
+
+## Riscatto
+
+*Relazione N:M Giocatore ↔ LivelloPass* — Ricompense del pass già riscattate.
+
+| Attributo | Tipo | Chiave | Obbligatorio |
+|---|---|---|---|
+| id_giocatore | INTEGER | PK, FK | sì |
+| numero | INTEGER | PK, FK | sì |
+| data | DATE |  | sì |
 
 ## Relazioni e cardinalità
 
@@ -246,5 +415,13 @@ Documento generato dallo schema dell'app (`js/db.js`). Diagramma: [er-diagram.sv
 | Relativa | Missione (0,N) | Partita (1,1) | 1:N |
 | Abbattimento | Partita (0,N) | Nemico (0,N) | N:M |
 | Comparsa | Missione (1,N) | Nemico (0,N) | N:M |
+| Bottino | Partita (0,N) | Oggetto (0,N) | N:M |
 | Composta (identificante) | Missione (1,N) | Obiettivo (1,1) | 1:N |
-| ISA (totale, esclusiva) | Personaggio | Guerriero / Mago / Arciere | Generalizzazione |
+| Guardaroba | Giocatore (0,N) | Cosmetico (0,N) | N:M |
+| Indossa | Personaggio (0,3) | Cosmetico (0,N) | 1:N ×3 |
+| Alleva | Giocatore (0,N) | Compagno (1,1) | 1:N |
+| Appartiene a specie | Specie (0,N) | Compagno (1,1) | 1:N |
+| Nasce da | Uovo (0,N) | Compagno (0,1) | 1:N |
+| Progresso | Giocatore (0,N) | Sfida (0,N) | N:M |
+| Riscatto | Giocatore (0,N) | LivelloPass (0,N) | N:M |
+| ISA (totale, esclusiva) | Personaggio | Guerriero / Mago / Arciere / Ninja / Paladino / Alchimista | Generalizzazione |

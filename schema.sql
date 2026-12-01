@@ -1,171 +1,391 @@
 -- =========================================================
---  ECHOES · Arena del Tempo — Schema logico (SQL standard / MySQL)
---  Derivato dal diagramma E/R in docs/er-diagram.svg
---  Generalizzazione Personaggio -> Guerriero/Mago/Arciere tradotta
---  con una tabella per la entità padre + una per ogni figlia.
+--  ECHOES · Arena del Tempo — Schema logico SQL (v2)
+--  Generato dallo schema E/R dell'app (db.js).
+--  Generalizzazione Personaggio -> 6 classi: una tabella per il padre + una per ogni figlia.
+--  Le chiavi esterne sono aggiunte in fondo con ALTER TABLE.
 -- =========================================================
 
-CREATE TABLE gilde (
-  id               INTEGER      PRIMARY KEY,
-  nome             VARCHAR(40)  NOT NULL UNIQUE,
-  motto            VARCHAR(120),
-  emblema          VARCHAR(8)   NOT NULL,
-  colore           CHAR(7)      NOT NULL,
-  data_fondazione  DATE         NOT NULL,
-  livello          INTEGER      NOT NULL DEFAULT 1 CHECK (livello >= 1)
-);
-
+-- Giocatore · Entità
 CREATE TABLE giocatori (
-  id               INTEGER      PRIMARY KEY,
-  username         VARCHAR(30)  NOT NULL UNIQUE,
-  email            VARCHAR(80),
-  avatar           VARCHAR(8)   NOT NULL,
-  data_iscrizione  DATE         NOT NULL,
-  monete           INTEGER      NOT NULL DEFAULT 0 CHECK (monete >= 0),
-  id_gilda         INTEGER      REFERENCES gilde(id) ON DELETE SET NULL,     -- Appartiene (0,1)-(0,N)
-  ruolo_gilda      VARCHAR(20)  CHECK (ruolo_gilda IN ('capo','membro'))
+  id                  INTEGER NOT NULL,
+  username            VARCHAR(30) NOT NULL UNIQUE,
+  email               VARCHAR(80),
+  avatar              VARCHAR(8) NOT NULL,
+  data_iscrizione     DATE NOT NULL,
+  monete              INTEGER CHECK (monete >= 0) NOT NULL,
+  pass_xp             INTEGER CHECK (pass_xp >= 0) NOT NULL,
+  id_gilda            INTEGER,
+  ruolo_gilda         VARCHAR(20) CHECK (ruolo_gilda IN ('capo','membro')),
+  id_compagno_attivo  INTEGER,
+  PRIMARY KEY (id)
 );
 
+-- Gilda · Entità
+CREATE TABLE gilde (
+  id                  INTEGER NOT NULL,
+  nome                VARCHAR(40) NOT NULL UNIQUE,
+  motto               VARCHAR(120),
+  emblema             VARCHAR(8) NOT NULL,
+  colore              CHAR(7) NOT NULL,
+  data_fondazione     DATE NOT NULL,
+  livello             INTEGER NOT NULL,
+  PRIMARY KEY (id)
+);
+
+-- Personaggio · Entità (padre della generalizzazione)
 CREATE TABLE personaggi (
-  id               INTEGER      PRIMARY KEY,
-  nome             VARCHAR(30)  NOT NULL,
-  tipo             VARCHAR(10)  NOT NULL CHECK (tipo IN ('guerriero','mago','arciere')), -- discriminatore ISA
-  livello          INTEGER      NOT NULL DEFAULT 1,
-  esperienza       INTEGER      NOT NULL DEFAULT 0,
-  hp_max           INTEGER      NOT NULL,
-  attacco          INTEGER      NOT NULL,
-  velocita         DECIMAL(3,1) NOT NULL,
-  colore           CHAR(7)      NOT NULL,
-  data_creazione   DATE         NOT NULL,
-  id_giocatore     INTEGER      NOT NULL REFERENCES giocatori(id) ON DELETE CASCADE  -- Possiede (1,N)-(1,1)
+  id                  INTEGER NOT NULL,
+  nome                VARCHAR(30) NOT NULL,
+  tipo                VARCHAR(20) NOT NULL,
+  livello             INTEGER NOT NULL,
+  esperienza          INTEGER NOT NULL,
+  punti_abilita       INTEGER NOT NULL,
+  hp_max              INTEGER NOT NULL,
+  attacco             INTEGER NOT NULL,
+  velocita            DECIMAL(3,1) NOT NULL,
+  colore              CHAR(7) NOT NULL,
+  data_creazione      DATE NOT NULL,
+  cosm_cappello       INTEGER,
+  cosm_scia           INTEGER,
+  cosm_aura           INTEGER,
+  id_giocatore        INTEGER NOT NULL,
+  PRIMARY KEY (id)
 );
 
--- Sotto-entità della generalizzazione (totale, esclusiva)
-CREATE TABLE guerrieri (id_personaggio INTEGER PRIMARY KEY REFERENCES personaggi(id) ON DELETE CASCADE, forza      INTEGER NOT NULL);
-CREATE TABLE maghi     (id_personaggio INTEGER PRIMARY KEY REFERENCES personaggi(id) ON DELETE CASCADE, mana       INTEGER NOT NULL);
-CREATE TABLE arcieri   (id_personaggio INTEGER PRIMARY KEY REFERENCES personaggi(id) ON DELETE CASCADE, precisione INTEGER NOT NULL);
+-- Guerriero · Sotto-entità (ISA Personaggio)
+CREATE TABLE guerrieri (
+  id_personaggio      INTEGER NOT NULL,
+  forza               INTEGER NOT NULL,
+  PRIMARY KEY (id_personaggio)
+);
 
+-- Mago · Sotto-entità (ISA Personaggio)
+CREATE TABLE maghi (
+  id_personaggio      INTEGER NOT NULL,
+  mana                INTEGER NOT NULL,
+  PRIMARY KEY (id_personaggio)
+);
+
+-- Arciere · Sotto-entità (ISA Personaggio)
+CREATE TABLE arcieri (
+  id_personaggio      INTEGER NOT NULL,
+  precisione          INTEGER NOT NULL,
+  PRIMARY KEY (id_personaggio)
+);
+
+-- Ninja · Sotto-entità (ISA Personaggio)
+CREATE TABLE ninja (
+  id_personaggio      INTEGER NOT NULL,
+  agilita             INTEGER NOT NULL,
+  PRIMARY KEY (id_personaggio)
+);
+
+-- Paladino · Sotto-entità (ISA Personaggio)
+CREATE TABLE paladini (
+  id_personaggio      INTEGER NOT NULL,
+  fede                INTEGER NOT NULL,
+  PRIMARY KEY (id_personaggio)
+);
+
+-- Alchimista · Sotto-entità (ISA Personaggio)
+CREATE TABLE alchimisti (
+  id_personaggio      INTEGER NOT NULL,
+  alchimia            INTEGER NOT NULL,
+  PRIMARY KEY (id_personaggio)
+);
+
+-- Oggetto · Entità
 CREATE TABLE oggetti (
-  id               INTEGER      PRIMARY KEY,
-  nome             VARCHAR(40)  NOT NULL UNIQUE,
-  tipo             VARCHAR(12)  NOT NULL CHECK (tipo IN ('arma','armatura','accessorio')),
-  rarita           VARCHAR(12)  NOT NULL CHECK (rarita IN ('comune','raro','epico','leggendario')),
-  icona            VARCHAR(8)   NOT NULL,
-  bonus_attacco    INTEGER      NOT NULL DEFAULT 0,
-  bonus_hp         INTEGER      NOT NULL DEFAULT 0,
-  bonus_velocita   DECIMAL(3,1) NOT NULL DEFAULT 0,
-  bonus_cadenza    DECIMAL(3,2) NOT NULL DEFAULT 0,
-  descrizione      VARCHAR(200)
+  id                  INTEGER NOT NULL,
+  nome                VARCHAR(40) NOT NULL UNIQUE,
+  tipo                VARCHAR(20) CHECK (tipo IN ('arma','armatura','elmo','accessorio')) NOT NULL,
+  rarita              VARCHAR(20) CHECK (rarita IN ('comune','raro','epico','leggendario')) NOT NULL,
+  forma               VARCHAR(20) NOT NULL,
+  colore              CHAR(7) NOT NULL,
+  colore2             CHAR(7) NOT NULL,
+  bonus_attacco       INTEGER NOT NULL,
+  bonus_hp            INTEGER NOT NULL,
+  bonus_velocita      DECIMAL(3,1) NOT NULL,
+  bonus_cadenza       DECIMAL(3,2) NOT NULL,
+  effetto             VARCHAR(20) CHECK (effetto IN ('critico','magnete','eco','rigenera','fortuna')),
+  descrizione         VARCHAR(200),
+  PRIMARY KEY (id)
 );
 
+-- Negozio · Entità
 CREATE TABLE negozi (
-  id               INTEGER      PRIMARY KEY,
-  nome             VARCHAR(40)  NOT NULL UNIQUE,
-  gestore          VARCHAR(40)  NOT NULL,
-  icona            VARCHAR(8)   NOT NULL,
-  descrizione      VARCHAR(200)
+  id                  INTEGER NOT NULL,
+  nome                VARCHAR(40) NOT NULL UNIQUE,
+  gestore             VARCHAR(40) NOT NULL,
+  icona               VARCHAR(8) NOT NULL,
+  descrizione         VARCHAR(200),
+  PRIMARY KEY (id)
 );
 
--- N:M Personaggio <-> Oggetto
-CREATE TABLE inventario (
-  id_personaggio   INTEGER      NOT NULL REFERENCES personaggi(id) ON DELETE CASCADE,
-  id_oggetto       INTEGER      NOT NULL REFERENCES oggetti(id),
-  quantita         INTEGER      NOT NULL DEFAULT 1 CHECK (quantita > 0),
-  equipaggiato     BOOLEAN      NOT NULL DEFAULT FALSE,
-  PRIMARY KEY (id_personaggio, id_oggetto)
-);
-
--- N:M Negozio <-> Oggetto
-CREATE TABLE catalogo (
-  id_negozio       INTEGER      NOT NULL REFERENCES negozi(id) ON DELETE CASCADE,
-  id_oggetto       INTEGER      NOT NULL REFERENCES oggetti(id),
-  prezzo           INTEGER      NOT NULL CHECK (prezzo > 0),
-  scorta           INTEGER      CHECK (scorta >= 0),           -- NULL = illimitata
-  PRIMARY KEY (id_negozio, id_oggetto)
-);
-
+-- Acquisto · Entità
 CREATE TABLE acquisti (
-  id               INTEGER      PRIMARY KEY,
-  data             TIMESTAMP    NOT NULL,
-  prezzo_pagato    INTEGER      NOT NULL,
-  id_giocatore     INTEGER      NOT NULL REFERENCES giocatori(id),  -- Effettua
-  id_oggetto       INTEGER      NOT NULL REFERENCES oggetti(id),    -- Riguarda
-  id_negozio       INTEGER      NOT NULL REFERENCES negozi(id)      -- Presso
+  id                  INTEGER NOT NULL,
+  data                TIMESTAMP NOT NULL,
+  prezzo_pagato       INTEGER NOT NULL,
+  id_giocatore        INTEGER NOT NULL,
+  id_oggetto          INTEGER NOT NULL,
+  id_negozio          INTEGER NOT NULL,
+  PRIMARY KEY (id)
 );
 
-CREATE TABLE nemici (
-  id               INTEGER      PRIMARY KEY,
-  nome             VARCHAR(40)  NOT NULL UNIQUE,
-  hp               INTEGER      NOT NULL,
-  danno            INTEGER      NOT NULL,
-  velocita         DECIMAL(3,1) NOT NULL,
-  comportamento    VARCHAR(12)  NOT NULL CHECK (comportamento IN ('insegui','zigzag','tank','fantasma','sparatore','boss')),
-  punti            INTEGER      NOT NULL,
-  exp              INTEGER      NOT NULL,
-  colore           CHAR(7)      NOT NULL
-);
-
+-- Missione · Entità
 CREATE TABLE missioni (
-  id                 INTEGER     PRIMARY KEY,
-  titolo             VARCHAR(60) NOT NULL UNIQUE,
-  descrizione        VARCHAR(250),
-  icona              VARCHAR(8)  NOT NULL,
-  difficolta         INTEGER     NOT NULL CHECK (difficolta BETWEEN 1 AND 5),
-  ondate             INTEGER     NOT NULL CHECK (ondate > 0),
-  ricompensa_monete  INTEGER     NOT NULL,
-  ricompensa_exp     INTEGER     NOT NULL,
-  ambientazione      CHAR(7)     NOT NULL
+  id                  INTEGER NOT NULL,
+  titolo              VARCHAR(60) NOT NULL UNIQUE,
+  descrizione         VARCHAR(250),
+  icona               VARCHAR(8) NOT NULL,
+  difficolta          INTEGER NOT NULL,
+  ondate              INTEGER NOT NULL,
+  ricompensa_monete   INTEGER NOT NULL,
+  ricompensa_exp      INTEGER NOT NULL,
+  ambientazione       CHAR(7) NOT NULL,
+  PRIMARY KEY (id)
 );
 
--- Entità DEBOLE: identificata da Missione + numero
+-- Obiettivo · Entità DEBOLE (dipende da Missione)
 CREATE TABLE obiettivi (
-  id_missione      INTEGER      NOT NULL REFERENCES missioni(id) ON DELETE CASCADE,
-  numero           INTEGER      NOT NULL,
-  descrizione      VARCHAR(120) NOT NULL,
-  tipo             VARCHAR(10)  NOT NULL CHECK (tipo IN ('completa','uccisioni','eco','raccogli','intatto','tempo')),
-  target           INTEGER      NOT NULL,
-  id_nemico        INTEGER      REFERENCES nemici(id),
+  id_missione         INTEGER NOT NULL,
+  numero              INTEGER NOT NULL,
+  descrizione         VARCHAR(120) NOT NULL,
+  tipo                VARCHAR(20) NOT NULL,
+  target              INTEGER NOT NULL,
+  id_nemico           INTEGER,
   PRIMARY KEY (id_missione, numero)
 );
 
--- N:M Missione <-> Nemico
+-- Nemico · Entità
+CREATE TABLE nemici (
+  id                  INTEGER NOT NULL,
+  nome                VARCHAR(40) NOT NULL UNIQUE,
+  hp                  INTEGER NOT NULL,
+  danno               INTEGER NOT NULL,
+  velocita            DECIMAL(3,1) NOT NULL,
+  comportamento       VARCHAR(20) NOT NULL,
+  punti               INTEGER NOT NULL,
+  exp                 INTEGER NOT NULL,
+  colore              CHAR(7) NOT NULL,
+  PRIMARY KEY (id)
+);
+
+-- Partita · Entità
+CREATE TABLE partite (
+  id                  INTEGER NOT NULL,
+  data_inizio         TIMESTAMP NOT NULL,
+  durata              INTEGER NOT NULL,
+  punteggio           INTEGER NOT NULL,
+  esito               VARCHAR(20) CHECK (esito IN ('vittoria','sconfitta')) NOT NULL,
+  stelle              INTEGER NOT NULL,
+  monete_raccolte     INTEGER NOT NULL,
+  forzieri_aperti     INTEGER NOT NULL,
+  id_personaggio      INTEGER NOT NULL,
+  id_missione         INTEGER NOT NULL,
+  PRIMARY KEY (id)
+);
+
+-- Cosmetico · Entità
+CREATE TABLE cosmetici (
+  id                  INTEGER NOT NULL,
+  nome                VARCHAR(40) NOT NULL UNIQUE,
+  tipo                VARCHAR(20) CHECK (tipo IN ('cappello','scia','aura')) NOT NULL,
+  forma               VARCHAR(20) NOT NULL,
+  colore              VARCHAR(10) NOT NULL,
+  rarita              VARCHAR(20) NOT NULL,
+  prezzo              INTEGER,
+  solo_pass           BOOLEAN NOT NULL,
+  PRIMARY KEY (id)
+);
+
+-- Specie · Entità
+CREATE TABLE specie (
+  id                  INTEGER NOT NULL,
+  nome                VARCHAR(40) NOT NULL UNIQUE,
+  forma               VARCHAR(20) NOT NULL,
+  rarita              VARCHAR(20) NOT NULL,
+  colore              CHAR(7) NOT NULL,
+  colore2             CHAR(7) NOT NULL,
+  abilita             VARCHAR(20) CHECK (abilita IN ('attacca','raccoglie','velocita','scudo','fortuna','eco','cura','fuoco','arcobaleno','rinascita')) NOT NULL,
+  valore              DECIMAL(5,2) NOT NULL,
+  descrizione         VARCHAR(120) NOT NULL,
+  PRIMARY KEY (id)
+);
+
+-- Uovo · Entità
+CREATE TABLE uova (
+  id                  INTEGER NOT NULL,
+  nome                VARCHAR(40) NOT NULL UNIQUE,
+  prezzo              INTEGER NOT NULL,
+  colore              CHAR(7) NOT NULL,
+  colore2             CHAR(7) NOT NULL,
+  motivo              VARCHAR(10) NOT NULL,
+  prob_comune         INTEGER NOT NULL,
+  prob_raro           INTEGER NOT NULL,
+  prob_epico          INTEGER NOT NULL,
+  prob_leggendario    INTEGER NOT NULL,
+  PRIMARY KEY (id)
+);
+
+-- Compagno · Entità
+CREATE TABLE compagni (
+  id                  INTEGER NOT NULL,
+  nome                VARCHAR(30) NOT NULL,
+  livello             INTEGER NOT NULL,
+  esperienza          INTEGER NOT NULL,
+  data_schiusa        TIMESTAMP NOT NULL,
+  id_giocatore        INTEGER NOT NULL,
+  id_specie           INTEGER NOT NULL,
+  id_uovo             INTEGER,
+  PRIMARY KEY (id)
+);
+
+-- Sfida · Entità
+CREATE TABLE sfide (
+  id                  INTEGER NOT NULL,
+  descrizione         VARCHAR(100) NOT NULL,
+  tipo                VARCHAR(20) NOT NULL,
+  target              INTEGER NOT NULL,
+  id_nemico           INTEGER,
+  ricompensa_monete   INTEGER NOT NULL,
+  ricompensa_xp       INTEGER NOT NULL,
+  PRIMARY KEY (id)
+);
+
+-- LivelloPass · Entità
+CREATE TABLE livelli_pass (
+  numero              INTEGER NOT NULL,
+  xp_richiesta        INTEGER NOT NULL,
+  ricompensa_tipo     VARCHAR(20) CHECK (ricompensa_tipo IN ('monete','oggetto','cosmetico','uovo')) NOT NULL,
+  id_ricompensa       INTEGER,
+  quantita            INTEGER NOT NULL,
+  PRIMARY KEY (numero)
+);
+
+-- Inventario · Relazione N:M Personaggio ↔ Oggetto
+CREATE TABLE inventario (
+  id_personaggio      INTEGER NOT NULL,
+  id_oggetto          INTEGER NOT NULL,
+  quantita            INTEGER NOT NULL,
+  livello             INTEGER NOT NULL,
+  equipaggiato        BOOLEAN NOT NULL,
+  PRIMARY KEY (id_personaggio, id_oggetto)
+);
+
+-- Catalogo · Relazione N:M Negozio ↔ Oggetto
+CREATE TABLE catalogo (
+  id_negozio          INTEGER NOT NULL,
+  id_oggetto          INTEGER NOT NULL,
+  prezzo              INTEGER NOT NULL,
+  scorta              INTEGER,
+  PRIMARY KEY (id_negozio, id_oggetto)
+);
+
+-- Comparsa · Relazione N:M Missione ↔ Nemico
 CREATE TABLE comparse (
-  id_missione      INTEGER      NOT NULL REFERENCES missioni(id) ON DELETE CASCADE,
-  id_nemico        INTEGER      NOT NULL REFERENCES nemici(id),
-  ondata           INTEGER      NOT NULL,
-  quantita         INTEGER      NOT NULL CHECK (quantita > 0),
+  id_missione         INTEGER NOT NULL,
+  id_nemico           INTEGER NOT NULL,
+  ondata              INTEGER NOT NULL,
+  quantita            INTEGER NOT NULL,
   PRIMARY KEY (id_missione, id_nemico, ondata)
 );
 
-CREATE TABLE partite (
-  id               INTEGER      PRIMARY KEY,
-  data_inizio      TIMESTAMP    NOT NULL,
-  durata           INTEGER      NOT NULL,          -- secondi
-  punteggio        INTEGER      NOT NULL,
-  esito            VARCHAR(10)  NOT NULL CHECK (esito IN ('vittoria','sconfitta')),
-  stelle           INTEGER      NOT NULL CHECK (stelle BETWEEN 0 AND 3),
-  monete_raccolte  INTEGER      NOT NULL,
-  id_personaggio   INTEGER      NOT NULL REFERENCES personaggi(id) ON DELETE CASCADE, -- Gioca
-  id_missione      INTEGER      NOT NULL REFERENCES missioni(id)                      -- Relativa
-);
-
--- N:M Partita <-> Nemico
+-- Abbattimento · Relazione N:M Partita ↔ Nemico
 CREATE TABLE abbattimenti (
-  id_partita       INTEGER      NOT NULL REFERENCES partite(id) ON DELETE CASCADE,
-  id_nemico        INTEGER      NOT NULL REFERENCES nemici(id),
-  quantita         INTEGER      NOT NULL CHECK (quantita > 0),
+  id_partita          INTEGER NOT NULL,
+  id_nemico           INTEGER NOT NULL,
+  quantita            INTEGER NOT NULL,
   PRIMARY KEY (id_partita, id_nemico)
 );
 
+-- Bottino · Relazione N:M Partita ↔ Oggetto
+CREATE TABLE bottini (
+  id_partita          INTEGER NOT NULL,
+  id_oggetto          INTEGER NOT NULL,
+  quantita            INTEGER NOT NULL,
+  PRIMARY KEY (id_partita, id_oggetto)
+);
+
+-- Guardaroba · Relazione N:M Giocatore ↔ Cosmetico
+CREATE TABLE guardaroba (
+  id_giocatore        INTEGER NOT NULL,
+  id_cosmetico        INTEGER NOT NULL,
+  data                DATE NOT NULL,
+  PRIMARY KEY (id_giocatore, id_cosmetico)
+);
+
+-- Progresso · Relazione N:M Giocatore ↔ Sfida
+CREATE TABLE progressi (
+  id_giocatore        INTEGER NOT NULL,
+  id_sfida            INTEGER NOT NULL,
+  data                DATE NOT NULL,
+  progresso           INTEGER NOT NULL,
+  riscattata          BOOLEAN NOT NULL,
+  PRIMARY KEY (id_giocatore, id_sfida, data)
+);
+
+-- Riscatto · Relazione N:M Giocatore ↔ LivelloPass
+CREATE TABLE riscatti_pass (
+  id_giocatore        INTEGER NOT NULL,
+  numero              INTEGER NOT NULL,
+  data                DATE NOT NULL,
+  PRIMARY KEY (id_giocatore, numero)
+);
+
+-- ---------- Chiavi esterne ----------
+ALTER TABLE giocatori ADD FOREIGN KEY (id_gilda) REFERENCES gilde(id);
+ALTER TABLE giocatori ADD FOREIGN KEY (id_compagno_attivo) REFERENCES compagni(id);
+ALTER TABLE personaggi ADD FOREIGN KEY (cosm_cappello) REFERENCES cosmetici(id);
+ALTER TABLE personaggi ADD FOREIGN KEY (cosm_scia) REFERENCES cosmetici(id);
+ALTER TABLE personaggi ADD FOREIGN KEY (cosm_aura) REFERENCES cosmetici(id);
+ALTER TABLE personaggi ADD FOREIGN KEY (id_giocatore) REFERENCES giocatori(id);
+ALTER TABLE guerrieri ADD FOREIGN KEY (id_personaggio) REFERENCES personaggi(id) ON DELETE CASCADE;
+ALTER TABLE maghi ADD FOREIGN KEY (id_personaggio) REFERENCES personaggi(id) ON DELETE CASCADE;
+ALTER TABLE arcieri ADD FOREIGN KEY (id_personaggio) REFERENCES personaggi(id) ON DELETE CASCADE;
+ALTER TABLE ninja ADD FOREIGN KEY (id_personaggio) REFERENCES personaggi(id) ON DELETE CASCADE;
+ALTER TABLE paladini ADD FOREIGN KEY (id_personaggio) REFERENCES personaggi(id) ON DELETE CASCADE;
+ALTER TABLE alchimisti ADD FOREIGN KEY (id_personaggio) REFERENCES personaggi(id) ON DELETE CASCADE;
+ALTER TABLE acquisti ADD FOREIGN KEY (id_giocatore) REFERENCES giocatori(id);
+ALTER TABLE acquisti ADD FOREIGN KEY (id_oggetto) REFERENCES oggetti(id);
+ALTER TABLE acquisti ADD FOREIGN KEY (id_negozio) REFERENCES negozi(id);
+ALTER TABLE obiettivi ADD FOREIGN KEY (id_missione) REFERENCES missioni(id) ON DELETE CASCADE;
+ALTER TABLE obiettivi ADD FOREIGN KEY (id_nemico) REFERENCES nemici(id);
+ALTER TABLE partite ADD FOREIGN KEY (id_personaggio) REFERENCES personaggi(id);
+ALTER TABLE partite ADD FOREIGN KEY (id_missione) REFERENCES missioni(id);
+ALTER TABLE compagni ADD FOREIGN KEY (id_giocatore) REFERENCES giocatori(id) ON DELETE CASCADE;
+ALTER TABLE compagni ADD FOREIGN KEY (id_specie) REFERENCES specie(id);
+ALTER TABLE compagni ADD FOREIGN KEY (id_uovo) REFERENCES uova(id);
+ALTER TABLE sfide ADD FOREIGN KEY (id_nemico) REFERENCES nemici(id);
+ALTER TABLE inventario ADD FOREIGN KEY (id_personaggio) REFERENCES personaggi(id) ON DELETE CASCADE;
+ALTER TABLE inventario ADD FOREIGN KEY (id_oggetto) REFERENCES oggetti(id);
+ALTER TABLE catalogo ADD FOREIGN KEY (id_negozio) REFERENCES negozi(id);
+ALTER TABLE catalogo ADD FOREIGN KEY (id_oggetto) REFERENCES oggetti(id);
+ALTER TABLE comparse ADD FOREIGN KEY (id_missione) REFERENCES missioni(id) ON DELETE CASCADE;
+ALTER TABLE comparse ADD FOREIGN KEY (id_nemico) REFERENCES nemici(id);
+ALTER TABLE abbattimenti ADD FOREIGN KEY (id_partita) REFERENCES partite(id) ON DELETE CASCADE;
+ALTER TABLE abbattimenti ADD FOREIGN KEY (id_nemico) REFERENCES nemici(id);
+ALTER TABLE bottini ADD FOREIGN KEY (id_partita) REFERENCES partite(id) ON DELETE CASCADE;
+ALTER TABLE bottini ADD FOREIGN KEY (id_oggetto) REFERENCES oggetti(id);
+ALTER TABLE guardaroba ADD FOREIGN KEY (id_giocatore) REFERENCES giocatori(id) ON DELETE CASCADE;
+ALTER TABLE guardaroba ADD FOREIGN KEY (id_cosmetico) REFERENCES cosmetici(id);
+ALTER TABLE progressi ADD FOREIGN KEY (id_giocatore) REFERENCES giocatori(id) ON DELETE CASCADE;
+ALTER TABLE progressi ADD FOREIGN KEY (id_sfida) REFERENCES sfide(id);
+ALTER TABLE riscatti_pass ADD FOREIGN KEY (id_giocatore) REFERENCES giocatori(id) ON DELETE CASCADE;
+ALTER TABLE riscatti_pass ADD FOREIGN KEY (numero) REFERENCES livelli_pass(numero);
+
 -- ---------- Esempi di query ----------
--- Classifica: le 10 migliori partite con eroe e giocatore
--- SELECT g.username, p.nome, m.titolo, pa.punteggio
--- FROM partite pa JOIN personaggi p ON p.id = pa.id_personaggio
---   JOIN giocatori g ON g.id = p.id_giocatore JOIN missioni m ON m.id = pa.id_missione
--- ORDER BY pa.punteggio DESC LIMIT 10;
+-- Classifica: le 10 migliori partite
+-- SELECT g.username, p.nome, m.titolo, pa.punteggio FROM partite pa
+--   JOIN personaggi p ON p.id = pa.id_personaggio JOIN giocatori g ON g.id = p.id_giocatore
+--   JOIN missioni m ON m.id = pa.id_missione ORDER BY pa.punteggio DESC LIMIT 10;
 --
--- Punteggio totale di ogni gilda
--- SELECT gi.nome, SUM(pa.punteggio) AS totale
--- FROM gilde gi JOIN giocatori g ON g.id_gilda = gi.id JOIN personaggi p ON p.id_giocatore = g.id
---   JOIN partite pa ON pa.id_personaggio = p.id
--- GROUP BY gi.id, gi.nome ORDER BY totale DESC;
+-- Oggetti trovati nei forzieri da un giocatore
+-- SELECT o.nome, o.rarita, SUM(b.quantita) FROM bottini b JOIN partite pa ON pa.id = b.id_partita
+--   JOIN personaggi p ON p.id = pa.id_personaggio JOIN oggetti o ON o.id = b.id_oggetto
+--   WHERE p.id_giocatore = 1 GROUP BY o.id, o.nome, o.rarita;
+--
+-- Pet di ogni giocatore con la loro specie
+-- SELECT g.username, c.nome, s.nome AS specie, s.rarita, c.livello FROM compagni c
+--   JOIN giocatori g ON g.id = c.id_giocatore JOIN specie s ON s.id = c.id_specie;

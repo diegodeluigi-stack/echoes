@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 900" width="1560" height="900" font-family="Fredoka, Nunito, Arial, sans-serif">
+<rect width="100%" height="100%" fill="#fffdf8"/>
+<text x="20" y="886" font-size="16" fill="#6b5f80">ECHOES · Estensioni v2: cosmetici, pet, missioni giornaliere, pass battaglia · tratteggiate = entità già nel diagramma principale</text>
+<line x1="360" y1="500" x2="527.1" y2="358.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="360" y1="500" x2="195.0" y2="632.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="360" y1="530" x2="360.0" y2="556" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="160" y1="500" x2="160.0" y2="358.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="160" y1="500" x2="160.0" y2="632.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="360" y1="330" x2="485.0" y2="330.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="360" y1="330" x2="235.0" y2="330.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="770" y1="330" x2="635.0" y2="330.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="770" y1="330" x2="895.0" y2="330.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="770" y1="180" x2="599.2" y2="302.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="770" y1="180" x2="940.8" y2="302.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="1180" y1="200" x2="1023.1" y2="302.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="1180" y1="200" x2="1295.0" y2="200.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="1180" y1="480" x2="1017.3" y2="358.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="1180" y1="480" x2="1295.0" y2="480.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="560" y1="560" x2="560.0" y2="358.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="560" y1="560" x2="560.0" y2="732.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="560" y1="590" x2="468.0" y2="616" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="560" y1="590" x2="560.0" y2="616" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="560" y1="590" x2="652.0" y2="616" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="800" y1="560" x2="589.2" y2="358.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="800" y1="560" x2="972.0" y2="732.0" stroke="#2b2140" stroke-width="2.5"/>
+<line x1="800" y1="590" x2="800.0" y2="616" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="137.5" y1="688.0" x2="115" y2="716" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="182.5" y1="688.0" x2="205" y2="716" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="937.5" y1="358.0" x2="895" y2="386" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="972.5" y1="358.0" x2="965" y2="386" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="1465.0" y1="189.5" x2="1477" y2="188" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="1465.0" y1="212.3" x2="1477" y2="214" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="1465.0" y1="469.5" x2="1477" y2="468" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="1465.0" y1="492.3" x2="1477" y2="494" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="537.5" y1="788.0" x2="515" y2="816" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="582.5" y1="788.0" x2="605" y2="816" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="977.5" y1="788.0" x2="955" y2="816" stroke="#7a6f90" stroke-width="1.5"/>
+<line x1="1027.5" y1="788.0" x2="1055" y2="816" stroke="#7a6f90" stroke-width="1.5"/>
+<polygon points="360,466 426.0,500 360,534 294.0,500" fill="#ffd6ea" stroke="#2b2140" stroke-width="3"/>
+<text x="360" y="505" font-size="14" font-weight="700" text-anchor="middle" fill="#2b2140">Guardaroba</text>
+<polygon points="160,466 222,500 160,534 98,500" fill="#ffd6ea" stroke="#2b2140" stroke-width="3"/>
+<text x="160" y="505" font-size="14" font-weight="700" text-anchor="middle" fill="#2b2140">Indossa</text>
+<polygon points="360,296 422,330 360,364 298,330" fill="#ffd6ea" stroke="#2b2140" stroke-width="3"/>
+<text x="360" y="335" font-size="14" font-weight="700" text-anchor="middle" fill="#2b2140">Possiede</text>
+<polygon points="770,296 832,330 770,364 708,330" fill="#ffd6ea" stroke="#2b2140" stroke-width="3"/>
+<text x="770" y="335" font-size="14" font-weight="700" text-anchor="middle" fill="#2b2140">Alleva</text>
+<polygon points="770,146 832,180 770,214 708,180" fill="#ffd6ea" stroke="#2b2140" stroke-width="3"/>
+<text x="770" y="185" font-size="14" font-weight="700" text-anchor="middle" fill="#2b2140">Attivo</text>
+<polygon points="1180,166 1242,200 1180,234 1118,200" fill="#ffd6ea" stroke="#2b2140" stroke-width="3"/>
+<text x="1180" y="205" font-size="14" font-weight="700" text-anchor="middle" fill="#2b2140">DiSpecie</text>
+<polygon points="1180,446 1242,480 1180,514 1118,480" fill="#ffd6ea" stroke="#2b2140" stroke-width="3"/>
+<text x="1180" y="485" font-size="14" font-weight="700" text-anchor="middle" fill="#2b2140">NasceDa</text>
+<polygon points="560,526 622,560 560,594 498,560" fill="#ffd6ea" stroke="#2b2140" stroke-width="3"/>
+<text x="560" y="565" font-size="14" font-weight="700" text-anchor="middle" fill="#2b2140">Progresso</text>
+<polygon points="800,526 862,560 800,594 738,560" fill="#ffd6ea" stroke="#2b2140" stroke-width="3"/>
+<text x="800" y="565" font-size="14" font-weight="700" text-anchor="middle" fill="#2b2140">Riscatto</text>
+<rect x="485.0" y="302.0" width="150" height="56" rx="10" fill="#eee8f5" stroke="#2b2140" stroke-width="3" stroke-dasharray="7 5"/>
+<text x="560" y="336" font-size="18" font-weight="700" text-anchor="middle" fill="#2b2140">GIOCATORE</text>
+<rect x="85.0" y="302.0" width="150" height="56" rx="10" fill="#eee8f5" stroke="#2b2140" stroke-width="3" stroke-dasharray="7 5"/>
+<text x="160" y="336" font-size="18" font-weight="700" text-anchor="middle" fill="#2b2140">PERSONAGGIO</text>
+<rect x="75.0" y="632.0" width="170" height="56" rx="10" fill="#d9f7e6" stroke="#2b2140" stroke-width="3" />
+<text x="160" y="666" font-size="18" font-weight="700" text-anchor="middle" fill="#2b2140">COSMETICO</text>
+<rect x="895.0" y="302.0" width="170" height="56" rx="10" fill="#d9f7e6" stroke="#2b2140" stroke-width="3" />
+<text x="980" y="336" font-size="18" font-weight="700" text-anchor="middle" fill="#2b2140">COMPAGNO</text>
+<rect x="1295.0" y="172.0" width="170" height="56" rx="10" fill="#d9f7e6" stroke="#2b2140" stroke-width="3" />
+<text x="1380" y="206" font-size="18" font-weight="700" text-anchor="middle" fill="#2b2140">SPECIE</text>
+<rect x="1295.0" y="452.0" width="170" height="56" rx="10" fill="#d9f7e6" stroke="#2b2140" stroke-width="3" />
+<text x="1380" y="486" font-size="18" font-weight="700" text-anchor="middle" fill="#2b2140">UOVO</text>
+<rect x="475.0" y="732.0" width="170" height="56" rx="10" fill="#d9f7e6" stroke="#2b2140" stroke-width="3" />
+<text x="560" y="766" font-size="18" font-weight="700" text-anchor="middle" fill="#2b2140">SFIDA</text>
+<rect x="915.0" y="732.0" width="170" height="56" rx="10" fill="#d9f7e6" stroke="#2b2140" stroke-width="3" />
+<text x="1000" y="766" font-size="18" font-weight="700" text-anchor="middle" fill="#2b2140">LIVELLOPASS</text>
+<text x="480.3" y="391.8" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,N)</text>
+<text x="241.2" y="589.0" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,N)</text>
+<circle cx="360.0" cy="556" r="5" fill="#fff" stroke="#2b2140" stroke-width="2"/><text x="360.0" y="574" font-size="13" text-anchor="middle" fill="#2b2140">data</text>
+<text x="160.0" y="391.8" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,3)</text>
+<text x="160.0" y="589.0" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,N)</text>
+<text x="450.0" y="324.0" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(1,1)</text>
+<text x="270.0" y="324.0" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(1,N)</text>
+<text x="672.8" y="324.0" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,N)</text>
+<text x="860.0" y="324.0" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(1,1)</text>
+<text x="647.0" y="261.8" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,1)</text>
+<text x="893.0" y="261.8" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,1)</text>
+<text x="1067.0" y="267.4" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(1,1)</text>
+<text x="1262.8" y="194.0" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,N)</text>
+<text x="1062.9" y="386.2" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,1)</text>
+<text x="1262.8" y="474.0" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,N)</text>
+<text x="560.0" y="408.6" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,N)</text>
+<text x="560.0" y="677.8" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,N)</text>
+<circle cx="468.0" cy="616" r="5" fill="#fff" stroke="#2b2140" stroke-width="2"/><text x="468.0" y="634" font-size="13" text-anchor="middle" fill="#2b2140">data</text>
+<circle cx="560.0" cy="616" r="5" fill="#fff" stroke="#2b2140" stroke-width="2"/><text x="560.0" y="634" font-size="13" text-anchor="middle" fill="#2b2140">progresso</text>
+<circle cx="652.0" cy="616" r="5" fill="#fff" stroke="#2b2140" stroke-width="2"/><text x="652.0" y="634" font-size="13" text-anchor="middle" fill="#2b2140">riscattata</text>
+<text x="648.2" y="408.6" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,N)</text>
+<text x="923.8" y="677.8" font-size="15" font-weight="700" fill="#d6246e" text-anchor="middle" paint-order="stroke" stroke="#fffdf8" stroke-width="5">(0,N)</text>
+<circle cx="800.0" cy="616" r="5" fill="#fff" stroke="#2b2140" stroke-width="2"/><text x="800.0" y="634" font-size="13" text-anchor="middle" fill="#2b2140">data</text>
+<circle cx="115" cy="716" r="6" fill="#2b2140" stroke="#2b2140" stroke-width="2"/><text x="125" y="721" font-size="13" text-anchor="start" fill="#2b2140">id</text>
+<circle cx="205" cy="716" r="6" fill="#fff" stroke="#2b2140" stroke-width="2"/><text x="215" y="721" font-size="13" text-anchor="start" fill="#2b2140">tipo</text>
+<circle cx="895" cy="386" r="6" fill="#2b2140" stroke="#2b2140" stroke-width="2"/><text x="905" y="391" font-size="13" text-anchor="start" fill="#2b2140">id</text>
+<circle cx="965" cy="386" r="6" fill="#fff" stroke="#2b2140" stroke-width="2"/><text x="975" y="391" font-size="13" text-anchor="start" fill="#2b2140">livello</text>
+<circle cx="1477" cy="188" r="6" fill="#2b2140" stroke="#2b2140" stroke-width="2"/><text x="1487" y="193" font-size="13" text-anchor="start" fill="#2b2140">id</text>
+<circle cx="1477" cy="214" r="6" fill="#fff" stroke="#2b2140" stroke-width="2"/><text x="1487" y="219" font-size="13" text-anchor="start" fill="#2b2140">abilita</text>
+<circle cx="1477" cy="468" r="6" fill="#2b2140" stroke="#2b2140" stroke-width="2"/><text x="1487" y="473" font-size="13" text-anchor="start" fill="#2b2140">id</text>
+<circle cx="1477" cy="494" r="6" fill="#fff" stroke="#2b2140" stroke-width="2"/><text x="1487" y="499" font-size="13" text-anchor="start" fill="#2b2140">prob_*</text>
+<circle cx="515" cy="816" r="6" fill="#2b2140" stroke="#2b2140" stroke-width="2"/><text x="525" y="821" font-size="13" text-anchor="start" fill="#2b2140">id</text>
+<circle cx="605" cy="816" r="6" fill="#fff" stroke="#2b2140" stroke-width="2"/><text x="615" y="821" font-size="13" text-anchor="start" fill="#2b2140">target</text>
+<circle cx="955" cy="816" r="6" fill="#2b2140" stroke="#2b2140" stroke-width="2"/><text x="965" y="821" font-size="13" text-anchor="start" fill="#2b2140">numero</text>
+<circle cx="1055" cy="816" r="6" fill="#fff" stroke="#2b2140" stroke-width="2"/><text x="1065" y="821" font-size="13" text-anchor="start" fill="#2b2140">ricompensa</text>
+</svg>
