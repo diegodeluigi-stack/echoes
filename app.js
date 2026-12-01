@@ -517,7 +517,7 @@ function pageDatabase(sel) {
   const cols = ent.attr.map(a => a[0]);
   view.innerHTML = `
   <div class="page-head"><h2>🗄️ Database</h2><p>I dati del gioco organizzati secondo le entità del diagramma E/R. Tutto ciò che fai nel gioco viene salvato in queste tabelle.</p></div>
-  <div class="card er"><h3>Diagramma E/R</h3><a href="docs/er-diagram.svg" target="_blank"><img src="docs/er-diagram.svg" alt="Diagramma E/R"></a>
+  <div class="card er"><h3>Diagramma E/R</h3><a href="er-diagram.svg" target="_blank"><img src="er-diagram.svg" alt="Diagramma E/R"></a>
     <div class="legend"><span><i class="lg ent"></i>Entità</span><span><i class="lg weak"></i>Entità debole</span><span><i class="lg rel"></i>Relazione</span><span><i class="lg isa"></i>Generalizzazione</span></div></div>
   <div class="tabs wrap">${SCHEMA.map(s => `<a class="tab ${s === ent ? 'on' : ''} ${s.tipo.startsWith('Relazione') ? 'rel' : ''}" href="#/database/${s.tabella}">${s.nome} <small>${s.virtual ? DB.subTable(s.virtual).length : DB.all(s.tabella).length}</small></a>`).join('')}</div>
   <div class="grid-db">
@@ -533,7 +533,7 @@ function pageDatabase(sel) {
   <div class="card"><h3>Relazioni e cardinalità</h3><div class="tbl-wrap"><table class="tbl"><thead><tr><th>Relazione</th><th>Lato A</th><th>Lato B</th><th>Tipo</th></tr></thead><tbody>
     ${RELAZIONI.map(r => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td><span class="tag ${r[3] === 'N:M' ? 'nm' : ''}">${r[3]}</span></td></tr>`).join('')}
   </tbody></table></div></div>
-  <div class="card row"><button class="btn" id="exp">⬇️ Esporta JSON</button><a class="btn" href="database/schema.sql" target="_blank">📄 schema.sql</a><button class="btn red" id="rst">♻️ Reset dati</button></div>`;
+  <div class="card row"><button class="btn" id="exp">⬇️ Esporta JSON</button><a class="btn" href="schema.sql" target="_blank">📄 schema.sql</a><button class="btn red" id="rst">♻️ Reset dati</button></div>`;
   $('#exp').onclick = () => { const b = new Blob([JSON.stringify(DB.data, null, 2)], { type: 'application/json' }); const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'echoes-database.json'; a.click(); };
   $('#rst').onclick = () => {
     const mo = modal('<h2>♻️ Reset</h2><p>Cancello tutti i tuoi progressi e ripristino i dati iniziali?</p><div class="row center"><button class="btn red" id="y">Sì, resetta</button><button class="btn" id="n">Annulla</button></div>');

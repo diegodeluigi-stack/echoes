@@ -1,10 +1,10 @@
 /* Service worker: rende ECHOES installabile e giocabile anche offline */
-const CACHE = 'echoes-v1';
+const CACHE = 'echoes-v2';
 const ASSETS = [
-  './', './index.html', './manifest.webmanifest', './css/style.css',
-  './js/db.js', './js/game.js', './js/app.js',
-  './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-maskable-512.png',
-  './docs/er-diagram.svg', './database/schema.sql',
+  './', './index.html', './manifest.webmanifest', './style.css',
+  './db.js', './game.js', './app.js',
+  './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png',
+  './er-diagram.svg', './schema.sql',
 ];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', (e) => {

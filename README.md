@@ -8,7 +8,7 @@ e mostra tutti i dati del gioco organizzati secondo le entità del **diagramma E
 
 🎮 **Gioca online:** `https://<tuo-username>.github.io/<nome-repo>/` *(vedi "Pubblicazione" più sotto)*
 
-![Diagramma E/R](docs/er-diagram.png)
+![Diagramma E/R](er-diagram.png)
 
 ---
 
@@ -59,9 +59,9 @@ I nemici sconfitti dall'Eco valgono **doppi punti**. Così ogni movimento divent
 | 1 generalizzazione | **Personaggio → Guerriero / Mago / Arciere** (totale, esclusiva) |
 | 1 entità debole | **Obiettivo**, identificata da `id_missione + numero` |
 
-- Elenco completo di entità, attributi (tipo, chiave, obbligatorio/opzionale) e cardinalità: **[docs/ER.md](docs/ER.md)**
-- Diagramma E/R: **[docs/er-diagram.svg](docs/er-diagram.svg)**
-- Schema logico SQL (CREATE TABLE con chiavi e vincoli): **[database/schema.sql](database/schema.sql)**
+- Elenco completo di entità, attributi (tipo, chiave, obbligatorio/opzionale) e cardinalità: **[ER.md](ER.md)**
+- Diagramma E/R: **[er-diagram.svg](er-diagram.svg)**
+- Schema logico SQL (CREATE TABLE con chiavi e vincoli): **[schema.sql](schema.sql)**
 
 Nell'app i dati sono salvati nel browser (`localStorage`) con **la stessa struttura delle tabelle SQL**:
 ogni entità è un array di record con le stesse colonne e chiavi esterne. La pagina **Database** li mostra dal vivo,
@@ -73,13 +73,13 @@ e si possono esportare in JSON. Gli altri giocatori in classifica sono dati dimo
 index.html              pagina unica dell'app (SPA)
 manifest.webmanifest    manifest PWA (nome, icone, colori)
 sw.js                   service worker: cache offline + installabilità
-css/style.css           grafica (tema "candy arcade", responsive)
-js/db.js                schema E/R, dati iniziali, funzioni del database
-js/game.js              motore di gioco su <canvas> (fisica, nemici, Eco, disegno, audio)
-js/app.js               router, pagine, interfaccia, collegamento gioco ⇄ database
-icons/                  icone dell'app
-docs/                   diagramma E/R (svg/png) e documentazione entità
-database/schema.sql     schema SQL
+style.css               grafica (tema "candy arcade", responsive)
+db.js                   schema E/R, dati iniziali, funzioni del database
+game.js                 motore di gioco su <canvas> (fisica, nemici, Eco, disegno, audio)
+app.js                  router, pagine, interfaccia, collegamento gioco ⇄ database
+icon*.png / icon.svg    icone dell'app
+er-diagram.svg/.png     diagramma E/R · ER.md: entità e attributi
+schema.sql              schema SQL
 ```
 
 Tecnologie: **HTML5, CSS3, JavaScript puro** (nessuna libreria, nessun build). Grafica disegnata via codice su Canvas 2D,
