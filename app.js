@@ -14,6 +14,7 @@ const rarTag = (r) => `<span class="rar-tag" style="--rc:${RARITA[r]}">${r}</spa
 const COLORI = ['#ff8a5c', '#8f7bff', '#4fd18b', '#ff5fa2', '#ffd84d', '#5cc8ff', '#ff4d6d', '#3ddbb0', '#7b8cff', '#ffcf5c', '#c8a2ff', '#ffffff'];
 const AVATAR = ['🦊', '🐸', '🐼', '🐙', '🦄', '🐯', '🐧', '🦖', '🐝', '🐨', '🦉', '🐲'];
 let game = null;
+let perkKd = null; // tasti 1-2-3 della scelta potenziamenti
 
 /* ---------------- canvas animati nell'interfaccia ---------------- */
 const Live = { set: new Set(), raf: 0, t0: performance.now() };
@@ -82,6 +83,8 @@ function refreshTop() {
   Sfx.on = DB.data.meta.sound;
   const n = me ? claimableCount() : 0;
   $$('#nav a[data-r="pass"]').forEach(a => a.classList.toggle('badge-dot', n > 0));
+  $('#hubBtn').classList.toggle('badge-dot', n > 0);
+  if (me) { const next = DB.all('missioni').filter(missionUnlocked).pop(); $('#tbPlay').setAttribute('href', `#/partita/${next.id}`); }
 }
 function expBar(cur, need, label = 'EXP', cls = 'exp') {
   const pct = Math.min(100, cur / need * 100);
@@ -174,6 +177,7 @@ function pageHome() {
     <div class="hero-text">
       <span class="tag">🎮 Gioco originale</span>
       <h1 class="title-big">ECHOES<span>Arena del Tempo</span></h1>
+      <p class="lead-short">Fermati per sparare · <kbd>SPAZIO</kbd> o 🌀 per l'<b class="echo-word">Eco</b></p>
       <p class="lead">Combatti orde di mostri buffi insieme al <b>tuo passato</b>! <b>Fermati per sparare</b>, poi muoviti: premi <kbd>SPAZIO</kbd> e la tua <b class="echo-word">Eco</b> ripeterà i tuoi passi sparando al posto tuo. 💥</p>
       <div class="row"><a class="btn big yellow wobble" href="#/partita/${next.id}">▶ GIOCA ORA</a><a class="btn" href="#/gioca">🗺️ Missioni</a></div>
     </div>
@@ -202,7 +206,7 @@ function pageHome() {
   </section>
   <section class="tiles">
     ${[['#/gioca', '🗺️', 'Missioni', 'mint'], ['#/personaggi', '🧙', 'Eroi', 'purple'], ['#/negozio', '🛒', 'Negozio', 'yellow'], ['#/pet', '🐾', 'Pet', 'pink'],
-       ['#/pass', '⭐', 'Pass', 'sky'], ['#/gilde', '🛡️', 'Gilde', 'orange'], ['#/classifica', '🏆', 'Classifica', 'ink']]
+       ['#/pass', '⭐', 'Pass', 'sky'], ['#/gilde', '🛡️', 'Gilde', 'orange'], ['#/classifica', '🏆', 'Classifica', 'ink'], ['#/cerca', '🔍', 'Cerca', 'cream']]
       .map(([h, i, n, c]) => `<a class="tile ${c}" href="${h}"><span>${i}</span><b>${n}</b></a>`).join('')}
   </section>`;
   paint(view); bindQuests(view, pageHome);
@@ -247,6 +251,7 @@ function pageMissioni() {
   paint(view);
 }
 
+function clearPerkKeys() { if (perkKd) { document.removeEventListener('keydown', perkKd); perkKd = null; } }
 function perkModal(perks) {
   const show = (list) => {
     const cost = game.rerollCost();
@@ -256,11 +261,12 @@ function perkModal(perks) {
         <span class="perk-lv">${k.lv ? `Lv ${k.lv} → ${k.lv + 1}` : 'NUOVO'}</span><span class="perk-key">${i + 1}</span></button>`).join('')}</div>
       <div class="perk-foot"><div class="perk-owned">${game.perkList.map(x => `<span class="pk" style="--rc:${RARITA[x.rar]}" title="${x.id}">${x.icona}<i>${x.lv}</i></span>`).join('') || '<span class="muted small">Nessun potenziamento ancora</span>'}</div>
       <button class="btn sm" id="reroll" ${game.coins < cost ? 'disabled' : ''}>🎲 Cambia carte · ${coin(cost, 'sm')}</button></div></div>`, { closable: false, cls: 'perk-modal' });
-    const pick = (i) => { Sfx.play('click'); mo.el.onkeydown = null; document.removeEventListener('keydown', kd); mo.close(); game.applyPerk(list[i]); };
+    const pick = (i) => { if (!game || !list[i]) return; Sfx.play('click'); clearPerkKeys(); mo.close(); game.applyPerk(list[i]); };
     $$('.perk', mo.el).forEach(b => b.onclick = () => pick(+b.dataset.i));
-    const kd = (e) => { if (['1', '2', '3'].includes(e.key)) pick(+e.key - 1); };
-    document.addEventListener('keydown', kd);
-    $('#reroll', mo.el).onclick = () => { const nl = game.reroll(); if (nl) { document.removeEventListener('keydown', kd); show(nl); } };
+    clearPerkKeys();
+    perkKd = (e) => { if (['1', '2', '3'].includes(e.key)) pick(+e.key - 1); };
+    document.addEventListener('keydown', perkKd);
+    $('#reroll', mo.el).onclick = () => { const nl = game && game.reroll(); if (nl) show(nl); };
   };
   show(perks);
 }
@@ -610,6 +616,11 @@ function hatch(eggId, onDone) {
   for (const k of RARITA_ORD) { r -= egg['prob_' + k]; if (r <= 0) { rar = k; break; } }
   const pool = DB.where('specie', s => s.rarita === rar), sp = pool[Math.floor(Math.random() * pool.length)];
   const dup = DB.myPets().find(c => c.id_specie === sp.id);
+  // il pet viene salvato SUBITO: se la pagina cambia durante l'animazione non si perde nulla
+  let born = null;
+  if (dup) { dup.esperienza += 150; while (dup.livello < MAX_PET_LVL && dup.esperienza >= petExpNeeded(dup.livello)) { dup.esperienza -= petExpNeeded(dup.livello); dup.livello++; } }
+  else { born = DB.insert('compagni', { nome: sp.nome.split(' ')[0], livello: 1, esperienza: 0, data_schiusa: new Date().toISOString().slice(0, 19), id_giocatore: me.id, id_specie: sp.id, id_uovo: egg.id }); if (!me.id_compagno_attivo) me.id_compagno_attivo = born.id; }
+  DB.save();
   const mo = modal(`<div class="hatch"><h2 id="hTitle">🥚 ${esc(egg.nome)}</h2><p class="muted" id="hSub">Tocca l'uovo per farlo schiudere!</p>
     <canvas id="hatchCv"></canvas><div id="hInfo" class="hatch-info hidden"></div></div>`, { closable: false, cls: 'hatch-modal' });
   const el = $('#hatchCv', mo.el), c = el.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1), S = 300;
@@ -665,18 +676,12 @@ function hatch(eggId, onDone) {
     const info = $('#hInfo', mo.el); info.classList.remove('hidden');
     if (sp.rarita !== 'comune') { Sfx.play('legend'); confetti(sp.rarita === 'leggendario' ? 120 : 60); }
     if (dup) {
-      dup.esperienza += 150; while (dup.livello < MAX_PET_LVL && dup.esperienza >= petExpNeeded(dup.livello)) { dup.esperienza -= petExpNeeded(dup.livello); dup.livello++; }
-      DB.save();
       info.innerHTML = `<p><b>${esc(dup.nome)}</b> riceve <b>+150 exp</b> (ora livello ${dup.livello})</p><p class="muted">${esc(sp.descrizione)}</p><button class="btn yellow big" id="hOk">Evviva! 🎉</button>`;
     } else {
       info.innerHTML = `<p class="muted">${esc(sp.descrizione)}</p><label class="fld">Dagli un nome<input id="petName" maxlength="16" value="${esc(sp.nome.split(' ')[0])}"></label><button class="btn yellow big" id="hOk">Benvenuto! 🎉</button>`;
     }
     $('#hOk', mo.el).onclick = () => {
-      if (!dup) {
-        const nome = ($('#petName', mo.el).value.trim() || sp.nome.split(' ')[0]).slice(0, 16);
-        const c2 = DB.insert('compagni', { nome, livello: 1, esperienza: 0, data_schiusa: new Date().toISOString().slice(0, 19), id_giocatore: me.id, id_specie: sp.id, id_uovo: egg.id });
-        if (!me.id_compagno_attivo) me.id_compagno_attivo = c2.id; DB.save();
-      }
+      if (born) { born.nome = ($('#petName', mo.el).value.trim() || born.nome).slice(0, 16); DB.save(); }
       mo.close(); refreshTop(); onDone ? onDone() : router();
     };
   }
@@ -922,6 +927,61 @@ function settingsModal() {
   };
 }
 
+
+/* ================= MENU HUB (telefono e tablet) ================= */
+function hubOpen() { return !$('#hub').classList.contains('hidden'); }
+function closeHub() {
+  const h = $('#hub'); if (!hubOpen()) return;
+  h.classList.add('closing'); $('#hubBtn').classList.remove('open'); $('#hubBtn i').textContent = '☰'; h.setAttribute('aria-hidden', 'true');
+  setTimeout(() => { h.classList.add('hidden'); h.classList.remove('closing'); h.innerHTML = ''; }, 220);
+}
+function openHub() {
+  const me = DB.me(); if (!me) return;
+  const lv = passLevel(me.pass_xp), into = me.pass_xp - (lv - 1) * PASS_XP_LVL, claim = claimableCount();
+  const p = DB.activeChar(), pet = DB.activePet(), sp = pet && DB.get('specie', pet.id_specie), g = me.id_gilda && DB.get('gilde', me.id_gilda);
+  const q = dailyQuests(), qDone = q.filter(x => x.riscattata).length;
+  const tiles = [
+    ['#/negozio', '🛒', 'Negozio', 'yellow', `${DB.all('oggetti').length} oggetti`],
+    ['#/negozio/guardaroba', '🎩', 'Guardaroba', 'pink', 'stile'],
+    ['#/pet', '🐾', 'Pet', 'mint', sp ? esc(pet.nome) : 'nessuno'],
+    ['#/pass', '⭐', 'Pass', 'sky', `livello ${lv}`, claim],
+    ['#/pass', '📅', 'Giornaliere', 'orange', `${qDone}/3 fatte`],
+    ['#/gilde', '🛡️', 'Gilde', 'purple', g ? esc(g.nome.split(' ')[0]) : 'unisciti'],
+    ['#/classifica', '🏆', 'Classifica', 'gold', 'top 25'],
+    ['#/cerca', '🔍', 'Cerca', 'ink', 'tutto'],
+  ];
+  const h = $('#hub');
+  h.innerHTML = `<div class="hub-sheet" role="dialog" aria-label="Menu">
+    <button class="hub-grab" aria-label="Chiudi menu"></button>
+    <div class="hub-head">
+      <div class="hub-av">${me.avatar}</div>
+      <div class="hub-who"><b>${esc(me.username)}</b><small>${g ? `${g.emblema} ${esc(g.nome)}` : 'Senza gilda'}</small>
+        <div class="hub-pills">${coin(me.monete)}<span class="chip">⭐ Lv ${lv}</span></div></div>
+      <div class="hub-team">${cv('hero', p.id, 64)}${sp ? cv('pet', sp.id, 52) : ''}</div>
+    </div>
+    ${expBar(lv >= PASS_MAX ? PASS_XP_LVL : into, PASS_XP_LVL, 'Pass XP', 'pass')}
+    <div class="hub-grid">${tiles.map(([href, ic, name, col, sub, badge], i) => `<a class="hub-tile ${col}" href="${href}" style="--d:${i * 0.035}s"><span>${ic}</span><b>${name}</b><small>${sub}</small>${badge ? `<em class="hub-badge">${badge}</em>` : ''}</a>`).join('')}</div>
+    <div class="hub-row">
+      <button class="btn sm" id="hubSound">${DB.data.meta.sound ? '🔊 Audio on' : '🔇 Audio off'}</button>
+      <button class="btn sm" id="hubSet">⚙️ Impostazioni</button>
+      ${deferredPrompt ? '<button class="btn sm yellow" id="hubInstall">📲 Installa app</button>' : ''}
+    </div>
+  </div>`;
+  h.classList.remove('hidden', 'closing'); h.setAttribute('aria-hidden', 'false'); $('#hubBtn').classList.add('open'); $('#hubBtn i').textContent = '✕';
+  paint(h);
+  h.onclick = (e) => {
+    if (e.target === h || e.target.closest('.hub-grab')) { closeHub(); return; }
+    const t = e.target.closest('.hub-tile');
+    if (t && t.getAttribute('href') === location.hash) { e.preventDefault(); closeHub(); }
+  };
+  $('#hubSound', h).onclick = () => { DB.data.meta.sound = !DB.data.meta.sound; DB.save(); refreshTop(); Sfx.init(); Sfx.play('click'); $('#hubSound', h).textContent = DB.data.meta.sound ? '🔊 Audio on' : '🔇 Audio off'; };
+  $('#hubSet', h).onclick = () => { closeHub(); settingsModal(); };
+  const inst = $('#hubInstall', h); if (inst) inst.onclick = () => { closeHub(); $('#installBtn').click(); };
+}
+const HUB_ROUTES = new Set(['negozio', 'pet', 'pass', 'gilde', 'classifica', 'cerca']);
+$('#hubBtn').onclick = () => { Sfx.play('click'); hubOpen() ? closeHub() : openHub(); };
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && hubOpen()) closeHub(); });
+
 /* ================= ROUTER ================= */
 const ROUTES = [
   [/^#?\/?$/, 'home', pageHome], [/^#\/gioca$/, 'gioca', pageMissioni], [/^#\/partita\/(\d+)$/, 'gioca', pagePartita],
@@ -933,13 +993,15 @@ const ROUTES = [
 function router() {
   if (game) { game.destroy(); game = null; }
   document.body.classList.remove('playing');
-  closeModal();
+  closeModal(); clearPerkKeys(); closeHub();
   if (!DB.me()) { view.innerHTML = '<div class="splash"><h1 class="title-big">ECHOES<span>Arena del Tempo</span></h1></div>'; heroCreator(true, () => router()); return; }
   const h = location.hash || '#/';
   for (const [re, key, fn] of ROUTES) {
     const mm = h.match(re);
     if (mm) {
       $$('#nav a').forEach(a => a.classList.toggle('on', a.dataset.r === key));
+      $$('#tabbar [data-r]').forEach(a => a.classList.toggle('on', a.dataset.r === key || (a.dataset.r === 'hub' && HUB_ROUTES.has(key))));
+      view.dataset.page = key;
       view.classList.remove('enter'); void view.offsetWidth; view.classList.add('enter');
       fn(mm[1], mm[2]); refreshTop(); window.scrollTo(0, 0);
       return;

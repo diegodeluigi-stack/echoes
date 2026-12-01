@@ -43,6 +43,16 @@
   </header>
 
   <main id="view" class="view"></main>
+
+  <!-- Barra di navigazione per telefono e tablet -->
+  <nav class="tabbar" id="tabbar" aria-label="Navigazione">
+    <a href="#/" data-r="home"><i>🏠</i><b>Home</b></a>
+    <a href="#/gioca" data-r="gioca"><i>🗺️</i><b>Missioni</b></a>
+    <a href="#/gioca" class="tb-play" id="tbPlay" data-r="play" aria-label="Gioca ora"><span>▶</span><b>Gioca</b></a>
+    <a href="#/personaggi" data-r="personaggi"><i>🧙</i><b>Eroi</b></a>
+    <button type="button" id="hubBtn" data-r="hub"><i>☰</i><b>Menu</b></button>
+  </nav>
+  <div id="hub" class="hub hidden" aria-hidden="true"></div>
   <div id="modal" class="modal hidden"></div>
   <div id="toasts" class="toasts"></div>
 

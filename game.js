@@ -281,7 +281,7 @@ class Game {
     const w = this.cv.clientWidth || window.innerWidth, h = this.cv.clientHeight || window.innerHeight;
     this.vw = w; this.vh = h; this.dpr = dpr;
     this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(h * dpr);
-    this.zoom = clamp(Math.min(w, h) / 640, 0.58, 1.25);
+    this.zoom = clamp(Math.min(w, h) / (Math.min(w, h) < 600 ? 540 : 640), 0.62, 1.25);
   }
   pause() { if (this.state === 'playing') this.state = 'paused'; }
   resume() { if (this.state === 'paused') { this.state = 'playing'; this.last = performance.now(); } }

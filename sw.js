@@ -1,5 +1,5 @@
 /* Service worker: rende ECHOES installabile e giocabile anche offline */
-const CACHE = 'echoes-v3';
+const CACHE = 'echoes-v4';
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './style.css',
   './db.js', './gfx.js', './game.js', './app.js',
