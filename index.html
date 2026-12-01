@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ECHOES · Arena del Tempo</title>
+  <meta name="description" content="ECHOES – videogioco online (PWA) in cui il tuo passato combatte al tuo fianco. Progetto database E/R, classe 5G.">
+  <meta name="theme-color" content="#7c5cff">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ECHOES">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+  <div class="bg-blobs" aria-hidden="true"><span></span><span></span><span></span><span></span></div>
+
+  <header class="topbar">
+    <a href="#/" class="logo"><img src="icons/icon.svg" alt=""><span>ECHOES</span></a>
+    <nav class="nav" id="nav">
+      <a href="#/" data-r="home"><i>🏠</i><b>Home</b></a>
+      <a href="#/gioca" data-r="gioca"><i>🗺️</i><b>Missioni</b></a>
+      <a href="#/personaggi" data-r="personaggi"><i>🧙</i><b>Eroi</b></a>
+      <a href="#/negozio" data-r="negozio"><i>🛒</i><b>Negozio</b></a>
+      <a href="#/gilde" data-r="gilde"><i>🛡️</i><b>Gilde</b></a>
+      <a href="#/classifica" data-r="classifica"><i>🏆</i><b>Classifica</b></a>
+      <a href="#/cerca" data-r="cerca"><i>🔍</i><b>Cerca</b></a>
+      <a href="#/database" data-r="database"><i>🗄️</i><b>Database</b></a>
+    </nav>
+    <div class="top-actions">
+      <span class="coin-pill" id="coinPill">🪙 0</span>
+      <button class="icon-btn hidden" id="installBtn" title="Installa l'app">📲</button>
+      <button class="icon-btn" id="soundBtn" title="Audio on/off">🔊</button>
+    </div>
+  </header>
+
+  <main id="view" class="view"></main>
+  <div id="modal" class="modal hidden"></div>
+  <div id="toasts" class="toasts"></div>
+
+  <noscript><p style="color:#fff;text-align:center">Per giocare serve JavaScript attivo.</p></noscript>
+  <script src="js/db.js"></script>
+  <script src="js/game.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
