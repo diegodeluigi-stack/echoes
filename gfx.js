@@ -73,6 +73,7 @@ function drawHeart(c, x, y, r, color = '#ff4d6d') {
 const RAR_COL = { comune: '#9aa5b8', raro: '#3da5ff', epico: '#b05cff', leggendario: '#ffb400' };
 const ITEM_SHAPES = {
   spada(c, a, b, t = 0, len = 1) {
+    len = (typeof len === 'number' && len > 0.3 && len <= 1.2) ? len : 1;
     c.rotate(-Math.PI / 4);
     c.beginPath(); c.moveTo(0, -46 * len); c.lineTo(9, -36 * len); c.lineTo(9, 12); c.lineTo(-9, 12); c.lineTo(-9, -36 * len); c.closePath();
     fs(c, lin(c, -9, 0, 9, 0, [shade(a, 55), a, shade(a, -30)]));

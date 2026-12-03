@@ -976,7 +976,8 @@ function settingsModal() {
     </div>
     <div class="help-mini"><h3>Come si gioca</h3><p><kbd>WASD</kbd>/frecce o trascina il dito per muoverti. <b>Spari solo quando sei fermo</b>, al nemico più vicino.
     <kbd>SPAZIO</kbd> o 🌀 crea l'<b class="echo-word">Eco</b>: ripete i tuoi ultimi passi e spara anche mentre ti muovi. Tocca i <b>forzieri</b> per aprirli!</p></div>
-    <button class="btn red sm" id="sReset">♻️ Cancella tutti i progressi</button>`);
+    <button class="btn red sm" id="sReset">♻️ Cancella tutti i progressi</button>
+    <p class="small muted" style="margin-top:12px">ECHOES · versione ${APP_VERSION}</p>`);
   $('#sSound', mo.el).onchange = (e) => { m.sound = e.target.checked; DB.save(); refreshTop(); };
   $('#sShake', mo.el).onchange = (e) => { m.shake = e.target.checked; DB.save(); };
   $('#sReset', mo.el).onclick = () => {
@@ -1081,6 +1082,16 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; $('#installBtn').classList.remove('hidden'); });
 $('#installBtn').onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#installBtn').classList.add('hidden'); };
-if ('serviceWorker' in navigator && location.protocol !== 'file:') window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+const APP_VERSION = '7';
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); setInterval(() => reg.update(), 30 * 60 * 1000); }).catch(() => {}));
+  // quando arriva una versione nuova del gioco la pagina si ricarica da sola (mai durante una partita)
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloading) return; reloading = true;
+    if (game) { toast('🔄 Nuova versione pronta: si aggiornerà alla fine della partita'); window.addEventListener('hashchange', () => location.reload(), { once: true }); }
+    else location.reload();
+  });
+}
 
 boot();
