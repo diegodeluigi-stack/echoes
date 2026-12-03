@@ -86,6 +86,7 @@ function refreshTop() {
   const n = me ? claimableCount() : 0;
   $$('#nav a[data-r="pass"]').forEach(a => a.classList.toggle('badge-dot', n > 0));
   $('#hubBtn').classList.toggle('badge-dot', n > 0);
+  if (typeof updateCloudPill === 'function') updateCloudPill();
 
 }
 function expBar(cur, need, label = 'EXP', cls = 'exp') {
@@ -203,6 +204,7 @@ function pageHome() {
     </div>
     <div class="hero-art"><canvas id="heroArt"></canvas></div>
   </section>
+  ${guestBanner()}
   <section class="grid-3">
     <div class="card player-card">
       <div class="avatar">${me.avatar}</div>
@@ -383,6 +385,7 @@ function endMatch(m, p, res) {
   if (pet && pet.livello < MAX_PET_LVL) { pet.esperienza += Math.round(exp / 2) + 10; while (pet.livello < MAX_PET_LVL && pet.esperienza >= petExpNeeded(pet.livello)) { pet.esperienza -= petExpNeeded(pet.livello); pet.livello++; petLv++; } }
   bumpQuests(res);
   DB.save(); refreshTop();
+  if (Cloud.enabled && Cloud.user) { Cloud.submitScore(m, p, res); Cloud.flush(); }
   const nextM = DB.get('missioni', m.id + 1);
   const mo = modal(`
     <div class="result ${win || (endless && res.stage > oldBest) ? 'win' : 'lose'}">
@@ -439,7 +442,7 @@ function heroCreator(first, onDone) {
   let tipo = 'guerriero', colore = CLASSI.guerriero.colore, avatar = AVATAR[0];
   const mo = modal(`
     <h2>${first ? '👋 Benvenuto in ECHOES!' : '✨ Crea un nuovo eroe'}</h2>
-    ${first ? `<label class="fld">Il tuo nome da giocatore<input id="uname" maxlength="20" placeholder="es. SuperGiulia" autocomplete="off"></label>
+    ${first ? `<label class="fld">Il tuo nome da giocatore${Cloud.enabled ? ' <small class="muted">(visibile a tutti: 3-20 lettere, numeri, _ . -)</small>' : ''}<input id="uname" maxlength="20" placeholder="es. SuperGiulia" autocomplete="off" value="${esc(Cloud.profile ? Cloud.profile.username : '')}"></label>
       <div class="fld">Avatar<div class="avatars">${AVATAR.map((a, i) => `<button class="av ${i ? '' : 'sel'}" data-av="${a}">${a}</button>`).join('')}</div></div>` : ''}
     <div class="fld">Classe<div class="classes">${Object.entries(CLASSI).map(([k, c]) => `
       <button class="cls ${k === tipo ? 'sel' : ''}" data-cls="${k}">${cv('class', k, 76, true, `data-col="${c.colore}"`)}<b>${c.icona} ${c.nome}</b><small>${c.desc}</small>
@@ -451,13 +454,18 @@ function heroCreator(first, onDone) {
   $$('.cls', mo.el).forEach(b => b.onclick = () => { tipo = b.dataset.cls; colore = CLASSI[tipo].colore; $$('.cls', mo.el).forEach(x => x.classList.toggle('sel', x === b)); setPrev(); Sfx.play('click'); });
   $$('.col-dot', mo.el).forEach(b => b.onclick = () => { colore = b.dataset.col; $$('.col-dot', mo.el).forEach(x => x.classList.toggle('sel', x === b)); setPrev(); Sfx.play('click'); });
   $$('.av', mo.el).forEach(b => b.onclick = () => { avatar = b.dataset.av; $$('.av', mo.el).forEach(x => x.classList.toggle('sel', x === b)); });
-  $('#createHero', mo.el).onclick = () => {
+  if (Cloud.profile) { avatar = Cloud.profile.avatar; $$('.av', mo.el).forEach(x => x.classList.toggle('sel', x.dataset.av === avatar)); }
+  $('#createHero', mo.el).onclick = async (ev) => {
     Sfx.init();
     const hname = $('#hname', mo.el).value.trim() || ({ guerriero: 'Brontolo', mago: 'Zuccherino', arciere: 'Saetta', ninja: 'Ombretta', paladino: 'Sir Biscotto', alchimista: 'Bollicina' })[tipo];
     if (first) {
       const u = $('#uname', mo.el).value.trim();
       if (u.length < 3) { toast('Il nome deve avere almeno 3 caratteri', 'err'); return; }
-      if (DB.all('giocatori').some(g => g.username.toLowerCase() === u.toLowerCase())) { toast('Nome già usato da un altro giocatore', 'err'); return; }
+      if (Cloud.enabled) {
+        if (!/^[A-Za-z0-9_.\-]{3,20}$/.test(u)) { toast('Nome non valido: 3-20 caratteri, solo lettere, numeri, _ . -', 'err'); return; }
+        ev.target.disabled = true;
+        try { await Cloud.saveProfile(u, avatar); } catch (e) { toast(errIt(e), 'err'); ev.target.disabled = false; return; }
+      } else if (DB.all('giocatori').some(g => g.username.toLowerCase() === u.toLowerCase())) { toast('Nome già usato da un altro giocatore', 'err'); return; }
       const g = DB.insert('giocatori', { username: u, email: null, avatar, data_iscrizione: today(), monete: 300, pass_xp: 0, id_gilda: null, ruolo_gilda: null, id_compagno_attivo: null });
       DB.data.meta.currentPlayer = g.id;
       DB.data.guardaroba.push({ id_giocatore: g.id, id_cosmetico: 1, data: today() });
@@ -841,6 +849,7 @@ function pagePass() {
 /* ---------- Gilde, classifica, cerca ---------- */
 function guildScore(gid) { return DB.where('giocatori', g => g.id_gilda === gid).reduce((s, g) => s + playerTotalScore(g.id), 0); }
 function pageGilde() {
+  if (Cloud.enabled) return pageGildeOnline();
   const me = DB.me();
   const list = DB.all('gilde').map(g => ({ g, n: DB.where('giocatori', x => x.id_gilda === g.id).length, s: guildScore(g.id) })).sort((a, b) => b.s - a.s);
   view.innerHTML = `
@@ -871,6 +880,7 @@ function pageGilde() {
   };
 }
 function pageGilda(id) {
+  if (Cloud.enabled) return pageGildaOnline(id);
   const g = DB.get('gilde', +id); if (!g) { location.hash = '#/gilde'; return; }
   const me = DB.me();
   const membri = DB.where('giocatori', x => x.id_gilda === g.id).map(x => ({ x, s: playerTotalScore(x.id), chars: DB.where('personaggi', p => p.id_giocatore === x.id) })).sort((a, b) => b.s - a.s);
@@ -889,6 +899,7 @@ function pageGilda(id) {
   if (l) l.onclick = () => { me.id_gilda = null; me.ruolo_gilda = null; DB.save(); toast('Hai lasciato la gilda'); pageGilda(id); };
 }
 function pageClassifica(filter) {
+  if (Cloud.enabled) return pageClassificaOnline(filter);
   const ms = storyMissions(), mid = +filter || 0, me = DB.me(), inf = mid === ENDLESS_ID;
   const parts = DB.where('partite', pa => inf ? pa.id_missione === ENDLESS_ID : (!mid ? pa.id_missione !== ENDLESS_ID : pa.id_missione === mid))
     .sort((a, b) => inf ? (b.stage - a.stage) || (b.punteggio - a.punteggio) : b.punteggio - a.punteggio).slice(0, 25);
@@ -970,17 +981,20 @@ function pageDatabase(sel) {
 function settingsModal() {
   const m = DB.data.meta;
   const mo = modal(`<h2>⚙️ Impostazioni</h2>
+    ${accountHtml()}
     <div class="settings">
       <label class="switch"><input type="checkbox" id="sSound" ${m.sound ? 'checked' : ''}><span></span>🔊 Suoni ed effetti</label>
       <label class="switch"><input type="checkbox" id="sShake" ${m.shake !== false ? 'checked' : ''}><span></span>📳 Tremolio dello schermo</label>
     </div>
     <div class="help-mini"><h3>Come si gioca</h3><p><kbd>WASD</kbd>/frecce o trascina il dito per muoverti. <b>Spari solo quando sei fermo</b>, al nemico più vicino.
     <kbd>SPAZIO</kbd> o 🌀 crea l'<b class="echo-word">Eco</b>: ripete i tuoi ultimi passi e spara anche mentre ti muovi. Tocca i <b>forzieri</b> per aprirli!</p></div>
-    <button class="btn red sm" id="sReset">♻️ Cancella tutti i progressi</button>
+    ${Cloud.enabled ? '' : '<button class="btn red sm" id="sReset">♻️ Cancella tutti i progressi</button>'}
+    <p class="small"><a href="privacy.html" target="_blank">Privacy</a> · <a href="termini.html" target="_blank">Termini</a></p>
     <p class="small muted" style="margin-top:12px">ECHOES · versione ${APP_VERSION}</p>`);
   $('#sSound', mo.el).onchange = (e) => { m.sound = e.target.checked; DB.save(); refreshTop(); };
   $('#sShake', mo.el).onchange = (e) => { m.shake = e.target.checked; DB.save(); };
-  $('#sReset', mo.el).onclick = () => {
+  bindAccount(mo);
+  if ($('#sReset', mo.el)) $('#sReset', mo.el).onclick = () => {
     const m2 = modal('<h2>♻️ Sicuro?</h2><p>Cancello tutti i tuoi progressi e ricomincio da capo?</p><div class="row center"><button class="btn red" id="y">Sì, cancella</button><button class="btn" id="n">Annulla</button></div>');
     $('#n', m2.el).onclick = m2.close; $('#y', m2.el).onclick = () => { DB.reset(); m2.close(); location.hash = '#/'; boot(); };
   };
@@ -1005,8 +1019,8 @@ function openHub() {
     ['#/pet', '🐾', 'Pet', 'mint', sp ? esc(pet.nome) : 'nessuno'],
     ['#/pass', '⭐', 'Pass', 'sky', `livello ${lv}`, claim],
     ['#/pass', '📅', 'Giornaliere', 'orange', `${qDone}/3 fatte`],
-    ['#/gilde', '🛡️', 'Gilde', 'purple', g ? esc(g.nome.split(' ')[0]) : 'unisciti'],
-    ['#/classifica', '🏆', 'Classifica', 'gold', 'top 25'],
+    ['#/gilde', '🛡️', 'Gilde', 'purple', Cloud.isGuest ? '🔒 account' : g ? esc(g.nome.split(' ')[0]) : 'unisciti'],
+    ['#/classifica', '🏆', 'Classifica', 'gold', Cloud.isGuest ? '🔒 account' : Cloud.enabled ? 'mondiale' : 'top 25'],
     ['#/cerca', '🔍', 'Cerca', 'ink', 'tutto'],
   ];
   const h = $('#hub');
@@ -1022,7 +1036,7 @@ function openHub() {
     <div class="hub-grid">${tiles.map(([href, ic, name, col, sub, badge], i) => `<a class="hub-tile ${col}" href="${href}" style="--d:${i * 0.035}s"><span>${ic}</span><b>${name}</b><small>${sub}</small>${badge ? `<em class="hub-badge">${badge}</em>` : ''}</a>`).join('')}</div>
     <div class="hub-row">
       <button class="btn sm" id="hubSound">${DB.data.meta.sound ? '🔊 Audio on' : '🔇 Audio off'}</button>
-      <button class="btn sm" id="hubSet">⚙️ Impostazioni</button>
+      <button class="btn sm" id="hubSet">⚙️ ${Cloud.enabled ? 'Account e impostazioni' : 'Impostazioni'}</button>
       ${deferredPrompt ? '<button class="btn sm yellow" id="hubInstall">📲 Installa app</button>' : ''}
     </div>
   </div>`;
@@ -1053,6 +1067,8 @@ function router() {
   if (game) { game.destroy(); game = null; }
   document.body.classList.remove('playing');
   closeModal(); clearPerkKeys(); closeHub();
+  if (Cloud.enabled && !Cloud.user) { pageLogin(); refreshTop(); return; }
+  document.body.classList.remove('auth');
   if (!DB.me()) { view.innerHTML = '<div class="splash"><h1 class="title-big">ECHOES<span>Arena del Tempo</span></h1></div>'; heroCreator(true, () => router()); return; }
   const h = location.hash || '#/';
   for (const [re, key, fn] of ROUTES) {
@@ -1068,7 +1084,14 @@ function router() {
   }
   location.hash = '#/';
 }
-function boot() { DB.load(); refreshTop(); router(); }
+async function boot() {
+  view.innerHTML = '<div class="splash"><h1 class="title-big">ECHOES<span>Arena del Tempo</span></h1><p class="splash-load"><span class="spinner"></span> Caricamento…</p></div>';
+  let online = false;
+  try { online = await Cloud.init(); } catch (e) { console.warn('Cloud non disponibile', e); }
+  if (!online) DB.useOffline(); else if (!Cloud.user) DB.memoryOnly();
+  if (online) bindCloudEvents();
+  refreshTop(); updateCloudPill(); router();
+}
 
 window.addEventListener('hashchange', router);
 document.addEventListener('pointerdown', () => Sfx.init(), { once: true });
@@ -1082,7 +1105,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; $('#installBtn').classList.remove('hidden'); });
 $('#installBtn').onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#installBtn').classList.add('hidden'); };
-const APP_VERSION = '7';
+const APP_VERSION = '8';
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); setInterval(() => reg.update(), 30 * 60 * 1000); }).catch(() => {}));
   // quando arriva una versione nuova del gioco la pagina si ricarica da sola (mai durante una partita)

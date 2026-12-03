@@ -7,6 +7,7 @@
 
 const DB_KEY = 'echoes-db-v2';
 const DB_VERSION = 4;
+const STATIC_TABLES = ['specie', 'uova', 'missioni', 'comparse', 'obiettivi', 'nemici', 'sfide', 'livelli_pass', 'oggetti', 'negozi', 'cosmetici'];
 const ENDLESS_ID = 99; // missione speciale: modalità infinita
 const CATALOGO = ['specie', 'uova', 'missioni', 'comparse', 'obiettivi', 'nemici', 'sfide', 'livelli_pass'];
 
@@ -119,14 +120,14 @@ function hashStr(s) { let h = 2166136261; for (const ch of s) { h ^= ch.charCode
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 
 /* ---------- Dati iniziali ---------- */
-function seed() {
+function seed({ demo = true } = {}) {
   const d = {
     meta: { version: DB_VERSION, currentPlayer: null, activeChar: null, sound: true, shake: true },
     giocatori: [], gilde: [], personaggi: [], oggetti: [], inventario: [], negozi: [], catalogo: [], acquisti: [],
     missioni: [], obiettivi: [], nemici: [], comparse: [], partite: [], abbattimenti: [], bottini: [],
     cosmetici: [], guardaroba: [], specie: [], uova: [], compagni: [], sfide: [], progressi: [], livelli_pass: [], riscatti_pass: [],
   };
-  d.gilde = [
+  if (demo) d.gilde = [
     { id: 1, nome: 'Draghi di Biscotto', motto: 'Croccanti fuori, feroci dentro', emblema: '🐉', colore: '#ff8a3d', data_fondazione: '2026-09-01', livello: 4 },
     { id: 2, nome: 'Gufi della Mezzanotte', motto: 'Vediamo il futuro... e anche il passato', emblema: '🦉', colore: '#7c5cff', data_fondazione: '2026-09-14', livello: 5 },
     { id: 3, nome: 'Clessidre Ribelli', motto: 'Il tempo è dalla nostra parte', emblema: '⏳', colore: '#19c3a6', data_fondazione: '2026-10-03', livello: 3 },
@@ -336,8 +337,8 @@ function seed() {
   Ob(5, 1, 'Completa tutte le ondate', 'completa', 1); Ob(5, 2, 'Sconfiggi 120 nemici', 'uccisioni', 120); Ob(5, 3, 'Finisci con almeno il 40% di vita', 'intatto', 40);
   Ob(6, 1, 'Sconfiggi il Re Clessidra', 'completa', 1); Ob(6, 2, 'Sconfiggi 15 nemici con la tua Eco', 'eco', 15); Ob(6, 3, 'Raccogli 80 monete', 'raccogli', 80);
 
-  // Giocatori demo
-  const npc = [
+  // Giocatori demo (solo nella modalità offline)
+  const npc = !demo ? [] : [
     ['LunaPixel', '🦊', 1, 'capo', 'Volpina', 'arciere', 7, 5], ['Turbo_Tommy', '🐢', 1, 'membro', 'Guscio', 'paladino', 4, 3],
     ['MagoMerlo', '🐦', 2, 'capo', 'Merlino Jr', 'mago', 9, 6], ['Giuly99', '🐱', 2, 'membro', 'Micia', 'ninja', 5, 1],
     ['SirPanino', '🥪', 3, 'capo', 'Sir Crosta', 'guerriero', 8, 7], ['Kira_Zero', '🐼', 3, 'membro', 'Bambù', 'alchimista', 6, 9],
@@ -372,7 +373,7 @@ function seed() {
       });
     }
   });
-  endlessDemo(d, rnd);
+  if (demo) endlessDemo(d, rnd);
   return d;
 }
 /* corse dimostrative in modalità Infinita per la classifica */
@@ -389,19 +390,61 @@ function endlessDemo(d, rnd) {
 const NO_ID = new Set(['inventario', 'catalogo', 'obiettivi', 'comparse', 'abbattimenti', 'bottini', 'guardaroba', 'progressi', 'livelli_pass', 'riscatti_pass']);
 const DB = {
   data: null,
+  key: DB_KEY,     // offline: 'echoes-db-v2' · online: 'echoes-cloud-v1:<id utente>'
+  demo: true,      // offline ci sono giocatori, gilde e partite dimostrative
   load() {
-    try { this.data = JSON.parse(localStorage.getItem(DB_KEY)); } catch (e) { this.data = null; }
+    try { this.data = this.key ? JSON.parse(localStorage.getItem(this.key)) : null; } catch (e) { this.data = null; }
     if (this.data && this.data.meta && this.data.meta.version === 2) this.migrate();
     if (this.data && this.data.meta && this.data.meta.version === 3) this.migrate4();
-    if (!this.data || !this.data.meta || this.data.meta.version !== DB_VERSION) { this.data = seed(); this.save(); }
-    try { localStorage.removeItem('echoes-db-v1'); } catch (e) { /* vecchia versione */ }
+    if (!this.data || !this.data.meta || this.data.meta.version !== DB_VERSION) { this.data = seed({ demo: this.demo }); this.save(true); }
+    if (this.demo) try { localStorage.removeItem('echoes-db-v1'); } catch (e) { /* vecchia versione */ }
+  },
+  useOffline() { this.key = DB_KEY; this.demo = true; this.load(); },
+  useCloudUser(uid) { this.key = 'echoes-cloud-v1:' + uid; this.demo = false; this.load(); },
+  memoryOnly() { this.key = null; this.demo = false; this.data = seed({ demo: false }); },   // prima dell'accesso
+  /* salvataggio da mandare nel cloud: solo i progressi, non i cataloghi del gioco */
+  exportSave() {
+    const out = {};
+    for (const k in this.data) if (!STATIC_TABLES.includes(k)) out[k] = this.data[k];
+    out.meta = { ...this.data.meta }; delete out.meta.dirty; delete out.meta.cloudRev;
+    return out;
+  },
+  /* carica un salvataggio (dal cloud o dalla versione offline) e lo aggiorna all'ultima versione */
+  adopt(data, rev) {
+    const fresh = seed({ demo: false });
+    const d = { ...fresh, ...data };
+    STATIC_TABLES.forEach(t => { d[t] = fresh[t]; });
+    d.meta = { ...fresh.meta, ...data.meta };
+    this.data = d;
+    if (d.meta.version === 2) this.migrate();
+    if (this.data.meta.version === 3) this.migrate4();
+    this.data.meta.version = DB_VERSION; this.data.meta.cloudRev = rev || 0; this.data.meta.dirty = false;
+    this.save(true);
+  },
+  /* progressi della modalità offline (prima che esistessero gli account), ripuliti dai dati finti */
+  legacyOffline() {
+    let d = null; try { d = JSON.parse(localStorage.getItem(DB_KEY)); } catch (e) { return null; }
+    if (!d || !d.meta || !d.meta.currentPlayer || d.meta.importedCloud) return null;
+    const me = d.meta.currentPlayer, has = (t) => Array.isArray(d[t]) ? d[t] : [];
+    const chars = new Set(has('personaggi').filter(p => p.id_giocatore === me).map(p => p.id));
+    const parts = new Set(has('partite').filter(p => chars.has(p.id_personaggio)).map(p => p.id));
+    const out = { ...d, gilde: [] };
+    out.giocatori = has('giocatori').filter(g => g.id === me).map(g => ({ ...g, id_gilda: null, ruolo_gilda: null }));
+    out.personaggi = has('personaggi').filter(p => chars.has(p.id));
+    out.inventario = has('inventario').filter(i => chars.has(i.id_personaggio));
+    out.partite = has('partite').filter(p => parts.has(p.id));
+    out.abbattimenti = has('abbattimenti').filter(a => parts.has(a.id_partita));
+    out.bottini = has('bottini').filter(a => parts.has(a.id_partita));
+    ['acquisti', 'compagni'].forEach(t => { out[t] = has(t).filter(r => r.id_giocatore === me); });
+    ['guardaroba', 'progressi', 'riscatti_pass'].forEach(t => { out[t] = has(t).filter(r => r.id_giocatore === me); });
+    try { d.meta.importedCloud = true; localStorage.setItem(DB_KEY, JSON.stringify(d)); } catch (e) { /* niente */ }
+    return out;
   },
   migrate() {
     // v2 -> v3: nuovi pet, uova, missioni, nemici e sfide SENZA perdere i progressi del giocatore
     const fresh = seed();
     CATALOGO.forEach(t => { this.data[t] = fresh[t]; });
-    const rnd = mulberry32(99), tmp = { personaggi: this.data.personaggi, partite: this.data.partite };
-    endlessDemo(tmp, rnd);
+    if (this.demo) { const rnd = mulberry32(99), tmp = { personaggi: this.data.personaggi, partite: this.data.partite }; endlessDemo(tmp, rnd); }
     this.data.meta.version = 3; this.save();
   },
   migrate4() {
@@ -409,14 +452,20 @@ const DB = {
     this.data.compagni.forEach(c => { if (c.stelle == null) c.stelle = 0; if (c.copie == null) c.copie = 0; });
     this.data.meta.version = 4; this.save();
   },
-  save() { try { localStorage.setItem(DB_KEY, JSON.stringify(this.data)); } catch (e) { console.warn('Salvataggio fallito', e); } },
+  /* salva sul dispositivo; se c'è un account, segna le modifiche e le manda nel cloud (internal = salvataggio tecnico) */
+  save(internal = false) {
+    const online = !internal && typeof Cloud !== 'undefined' && Cloud.user;
+    if (online) this.data.meta.dirty = true;
+    if (this.key) try { localStorage.setItem(this.key, JSON.stringify(this.data)); } catch (e) { console.warn('Salvataggio fallito', e); }
+    if (online) Cloud.queueSave();
+  },
   all(t) { return this.data[t]; },
   get(t, id) { return this.data[t].find(r => r.id === id); },
   where(t, fn) { return this.data[t].filter(fn); },
   nextId(t) { return this.data[t].reduce((m, r) => Math.max(m, r.id || 0), 0) + 1; },
   insert(t, rec) { if (!NO_ID.has(t) && rec.id == null) rec.id = this.nextId(t); this.data[t].push(rec); this.save(); return rec; },
   remove(t, fn) { this.data[t] = this.data[t].filter(r => !fn(r)); this.save(); },
-  reset() { localStorage.removeItem(DB_KEY); this.load(); },
+  reset() { if (this.key) localStorage.removeItem(this.key); this.load(); },
   me() { return this.data.meta.currentPlayer ? this.get('giocatori', this.data.meta.currentPlayer) : null; },
   myChars() { const me = this.me(); return me ? this.where('personaggi', p => p.id_giocatore === me.id) : []; },
   activeChar() { const mine = this.myChars(); return mine.find(p => p.id === this.data.meta.activeChar) || mine[0] || null; },

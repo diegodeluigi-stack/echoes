@@ -59,6 +59,22 @@ Strategia: corri per schivare e lascia combattere il tuo passato. I nemici sconf
 - **Modalità Infinita**: stage senza fine. Ogni stage superato i nemici diventano più forti, ogni 5 stage arriva un boss e l'arena cambia colore. Si gioca finché non si viene sconfitti e c'è una classifica dedicata al record di stage.
 - Gilde, classifica, ricerca, effetti sonori, coriandoli, vibrazione su telefono, impostazioni, menu hub per telefono e tablet.
 
+## 🌍 Gioco online (Supabase)
+
+ECHOES può funzionare come **gioco online vero**. Si accede in quattro modi:
+- con **Google**;
+- con **email e password**;
+- con il **telefono** (codice via SMS);
+- come **ospite**.
+
+I progressi vengono **salvati nel cloud**, mentre **gilde e classifiche** sono condivise tra tutti i giocatori.
+- **Ospiti**: giocano subito ma **non possono usare gilde e classifiche**. Possono creare un account in qualsiasi momento senza perdere i progressi.
+- **Configurazione**: guida passo passo in **[SETUP-ONLINE.md](SETUP-ONLINE.md)**. Bastano `supabase-setup.sql` e due valori in `config.js`.
+- **Sicurezza**: regole RLS sul database e funzioni che controllano punteggi e gilde. Ogni giocatore può eliminare il proprio account.
+- **Senza configurazione** il gioco resta in modalità offline, con salvataggio sul dispositivo e dati dimostrativi.
+
+File online: `config.js` (impostazioni), `supabase.js` (libreria ufficiale Supabase v2.120.0, licenza MIT), `cloud.js` (accessi, salvataggi, gilde e classifiche), `online.js` (schermate), `supabase-setup.sql` (database), `privacy.html`, `termini.html`.
+
 ## 🗄️ Il database
 
 | Requisito della consegna | Soluzione |

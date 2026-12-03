@@ -1,0 +1,214 @@
+/* =========================================================
+   ECHOES · Cloud (Supabase)
+   - Accesso: Google, email+password, telefono (SMS), ospite
+   - Salvataggio automatico dei progressi nel cloud
+   - Gilde e classifiche condivise tra tutti i giocatori
+   Se config.js è vuoto il gioco resta in modalità offline.
+   ========================================================= */
+'use strict';
+
+const ERR_IT = {
+  'Invalid login credentials': 'Email o password sbagliate.',
+  'Email not confirmed': "Devi prima confermare l'email: controlla la posta (anche lo spam).",
+  'User already registered': 'Esiste già un account con questa email: prova ad accedere.',
+  'Password should be at least 6 characters': 'La password deve avere almeno 6 caratteri.',
+  'Signups not allowed for otp': 'Registrazione con telefono non attiva.',
+  'Anonymous sign-ins are disabled': 'Il gioco come ospite non è attivo su questo server.',
+  'Token has expired or is invalid': 'Codice sbagliato o scaduto.',
+  'Email rate limit exceeded': 'Troppe email inviate: riprova tra qualche minuto.',
+  'For security purposes, you can only request this after': 'Per sicurezza aspetta qualche secondo prima di riprovare.',
+  'Unsupported phone provider': "L'accesso con telefono non è configurato sul server.",
+  'Identity is already linked to another user': 'Questo account Google è già collegato a un altro giocatore.',
+  'Manual linking is disabled': "Il collegamento dell'account non è attivo sul server (Enable manual linking).",
+  'guest_not_allowed': 'Gli ospiti non possono usare questa funzione: crea un account gratuito!',
+  'already_in_guild': 'Sei già in una gilda.',
+  'name_taken': 'Esiste già una gilda con questo nome.',
+  'guild_full': 'Questa gilda è piena (30 membri).',
+  'guild_not_found': 'Gilda non trovata.',
+  'too_fast': 'Aspetta qualche secondo.',
+  'Failed to fetch': 'Nessuna connessione a internet.',
+  'NetworkError': 'Nessuna connessione a internet.',
+};
+function errIt(e) {
+  const msg = (e && (e.message || e.error_description || e.msg)) || String(e || 'Errore');
+  for (const k in ERR_IT) if (msg.includes(k)) return ERR_IT[k];
+  if (/profiles_username_unique|duplicate key/.test(msg)) return 'Questo nome è già usato da un altro giocatore.';
+  if (/profiles_username_check/.test(msg)) return 'Nome non valido: 3-20 caratteri, solo lettere, numeri, _ . -';
+  return msg;
+}
+
+
+const Cloud = {
+  enabled: false, sb: null, user: null, profile: null,
+  status: 'off',          // off | saving | saved | offline | error
+  lastSync: null, _timer: null, _pushing: false, _again: false, _listeners: [],
+
+  cfg() { return window.ECHOES_CONFIG || {}; },
+  get registered() { return !!this.user && !this.user.is_anonymous; },
+  get isGuest() { return !!this.user && !!this.user.is_anonymous; },
+  provider() {
+    if (!this.user) return null;
+    if (this.user.is_anonymous) return 'ospite';
+    const p = (this.user.app_metadata && this.user.app_metadata.provider) || '';
+    return p === 'google' ? 'Google' : p === 'phone' ? 'telefono' : 'email';
+  },
+  on(fn) { this._listeners.push(fn); },
+  emit(ev) { this._listeners.forEach(f => { try { f(ev); } catch (e) { console.error(e); } }); },
+  setStatus(s) { this.status = s; this.emit('status'); },
+  redirectUrl() { return location.origin + location.pathname; },
+
+  async init() {
+    const c = this.cfg();
+    if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase || !window.supabase.createClient) return false;
+    this.sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey, {
+      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'echoes-auth' },
+    });
+    this.enabled = true;
+    let session = null;
+    try { session = (await this.sb.auth.getSession()).data.session; } catch (e) { console.warn(e); }
+    // pulisce ?code=... dall'indirizzo dopo l'accesso con Google
+    if (/[?&](code|error)=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
+    if (session) await this.onSignedIn(session.user);
+    // NB: niente chiamate al database direttamente dentro questo callback (consiglio di Supabase): si rimanda con setTimeout
+    this.sb.auth.onAuthStateChange((ev, s) => {
+      if (ev === 'SIGNED_IN' && s && (!this.user || this.user.id !== s.user.id)) setTimeout(() => this.onSignedIn(s.user).then(() => this.emit('signin')), 0);
+      else if ((ev === 'USER_UPDATED' || (ev === 'SIGNED_IN' && s && this.user && this.user.id === s.user.id)) && s) {
+        const wasGuest = this.isGuest; this.user = s.user;
+        if (wasGuest && this.registered) setTimeout(() => this.refreshMyGuild().catch(() => {}).then(() => this.emit('upgraded')), 0);
+        else this.emit('user');
+      }
+      else if (ev === 'TOKEN_REFRESHED' && s) this.user = s.user;
+      else if (ev === 'PASSWORD_RECOVERY') this.emit('recovery');
+      else if (ev === 'SIGNED_OUT') { this.user = null; this.profile = null; this.setStatus('off'); this.emit('signout'); }
+    });
+    window.addEventListener('online', () => { if (this.user && DB.data && DB.data.meta.dirty) this.queueSave(0); });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) this.flush(); });
+    window.addEventListener('pagehide', () => this.flush());
+    return true;
+  },
+
+  /* ---------- accesso ---------- */
+  async guest() { const { error } = await this.sb.auth.signInAnonymously(); if (error) throw error; },
+  async google() { const { error } = await this.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: this.redirectUrl() } }); if (error) throw error; },
+  async emailSignIn(email, password) { const { error } = await this.sb.auth.signInWithPassword({ email, password }); if (error) throw error; },
+  async emailSignUp(email, password) {
+    const { data, error } = await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: this.redirectUrl() } });
+    if (error) throw error;
+    return { needsConfirm: !data.session };
+  },
+  async resetPassword(email) { const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: this.redirectUrl() }); if (error) throw error; },
+  async setPassword(password) { const { error } = await this.sb.auth.updateUser({ password }); if (error) throw error; },
+  async phoneSend(phone) { const { error } = await this.sb.auth.signInWithOtp({ phone }); if (error) throw error; },
+  async phoneVerify(phone, token) { const { error } = await this.sb.auth.verifyOtp({ phone, token, type: 'sms' }); if (error) throw error; },
+
+  /* ---------- da ospite ad account vero (stesso utente, progressi conservati) ---------- */
+  async linkEmail(email, password) { const { error } = await this.sb.auth.updateUser({ email, password }, { emailRedirectTo: this.redirectUrl() }); if (error) throw error; },
+  async linkGoogle() { const { error } = await this.sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: this.redirectUrl() } }); if (error) throw error; },
+  async linkPhoneSend(phone) { const { error } = await this.sb.auth.updateUser({ phone }); if (error) throw error; },
+  async linkPhoneVerify(phone, token) {
+    const { error } = await this.sb.auth.verifyOtp({ phone, token, type: 'phone_change' }); if (error) throw error;
+    await this.sb.auth.refreshSession(); const { data } = await this.sb.auth.getUser(); if (data && data.user) this.user = data.user;
+  },
+
+  async signOut() {
+    await this.flush();
+    try { await this.sb.auth.signOut(); } catch (e) { console.warn(e); }
+    this.user = null; this.profile = null;
+  },
+  async deleteAccount() {
+    const uid = this.user && this.user.id;
+    const { error } = await this.sb.rpc('delete_my_account'); if (error) throw error;
+    try { localStorage.removeItem('echoes-cloud-v1:' + uid); } catch (e) { /* niente */ }
+    try { await this.sb.auth.signOut({ scope: 'local' }); } catch (e) { /* già eliminato */ }
+    this.user = null; this.profile = null;
+  },
+
+  /* ---------- dopo l'accesso: profilo + salvataggio ---------- */
+  async onSignedIn(user) {
+    this.user = user;
+    DB.useCloudUser(user.id);
+    try {
+      const { data: prof } = await this.sb.from('profiles').select('username, avatar').eq('id', user.id).maybeSingle();
+      this.profile = prof || null;
+      const { data: save, error } = await this.sb.from('saves').select('data, rev, updated_at').eq('user_id', user.id).maybeSingle();
+      if (error) throw error;
+      const localRev = DB.data.meta.cloudRev || 0;
+      if (save && (save.rev > localRev || !DB.me())) {
+        DB.adopt(save.data, save.rev);                      // il cloud è più aggiornato
+      } else if (!save && !DB.me()) {
+        const legacy = DB.legacyOffline();                  // progressi offline di prima: li porto nell'account
+        if (legacy) { DB.adopt(legacy, 0); DB.data.meta.dirty = true; DB.save(); }
+      } else if (save && DB.data.meta.dirty && save.rev === localRev) {
+        this.queueSave(0);                                  // modifiche locali non ancora inviate
+      }
+      if (this.profile && DB.me()) { DB.me().username = this.profile.username; DB.me().avatar = this.profile.avatar; DB.save(true); }
+      if (this.registered) await this.refreshMyGuild();
+      this.lastSync = new Date(); this.setStatus(DB.data.meta.dirty ? 'saving' : 'saved');
+    } catch (e) {
+      console.warn('Cloud offline', e); this.setStatus('offline');
+    }
+  },
+  async saveProfile(username, avatar) {
+    const { data, error } = await this.sb.from('profiles').upsert({ id: this.user.id, username, avatar }).select('username, avatar').single();
+    if (error) throw error;
+    this.profile = data; return data;
+  },
+
+  /* ---------- salvataggio automatico ---------- */
+  queueSave(delay = 2500) {
+    if (!this.user) return;
+    clearTimeout(this._timer); this.setStatus('saving');
+    this._timer = setTimeout(() => this.push(), delay);
+  },
+  async flush() { if (this.user && DB.data && DB.data.meta.dirty) { clearTimeout(this._timer); await this.push(); } },
+  async push() {
+    if (!this.user) return;
+    if (this._pushing) { this._again = true; return; }
+    this._pushing = true;
+    try {
+      const blob = DB.exportSave();
+      const { data: rev, error } = await this.sb.rpc('save_game', { p_data: blob, p_rev: DB.data.meta.cloudRev || null });
+      if (error) {
+        if (/conflict/.test(error.message || '')) {
+          // un altro dispositivo ha salvato prima: vince il cloud (più recente)
+          const { data: save } = await this.sb.from('saves').select('data, rev').eq('user_id', this.user.id).maybeSingle();
+          if (save) { DB.adopt(save.data, save.rev); this.emit('reloaded'); }
+        } else throw error;
+      } else { DB.data.meta.cloudRev = rev; DB.data.meta.dirty = false; DB.save(true); }
+      this.lastSync = new Date(); this.setStatus('saved');
+    } catch (e) {
+      console.warn('Salvataggio cloud non riuscito', e); this.setStatus(navigator.onLine === false ? 'offline' : 'error');
+    } finally {
+      this._pushing = false;
+      if (this._again) { this._again = false; this.queueSave(1000); }
+    }
+  },
+
+  /* ---------- punteggi e classifiche ---------- */
+  async submitScore(m, p, res) {
+    if (!this.registered) return;
+    const { error } = await this.sb.rpc('submit_score', {
+      p_mission: m.id, p_score: res.punteggio, p_stars: res.stelle, p_duration: Math.max(3, res.durata),
+      p_stage: res.endless ? res.stage : null, p_victory: res.esito === 'vittoria', p_hero_name: p.nome, p_hero_class: p.tipo,
+    });
+    if (error) console.warn('Punteggio non inviato:', error.message);
+  },
+  async rpc(name, args) { const { data, error } = await this.sb.rpc(name, args); if (error) throw error; return data; },
+  leaderboard(mission, limit = 25) { return this.rpc('leaderboard', { p_mission: mission, p_limit: limit }); },
+  topPlayers(limit = 10) { return this.rpc('top_players', { p_limit: limit }); },
+
+  /* ---------- gilde ---------- */
+  guildList() { return this.rpc('guild_list'); },
+  guildMembers(id) { return this.rpc('guild_members_of', { p_guild: id }); },
+  async createGuild(name, motto, emblem, color) { const id = await this.rpc('create_guild', { p_name: name, p_motto: motto, p_emblem: emblem, p_color: color }); await this.refreshMyGuild(); return id; },
+  async joinGuild(id) { await this.rpc('join_guild', { p_guild: id }); await this.refreshMyGuild(); },
+  async leaveGuild() { await this.rpc('leave_guild'); await this.refreshMyGuild(); },
+  async refreshMyGuild() {
+    // la mia gilda viene copiata nella tabella locale "gilde" così il resto del gioco (bonus +10%, home, menu) funziona uguale
+    const rows = await this.rpc('my_guild'); const g = rows && rows[0]; const me = DB.me();
+    DB.data.gilde = g ? [{ id: g.id, nome: g.name, motto: null, emblema: g.emblem, colore: '#7c5cff', data_fondazione: null, livello: 1 }] : [];
+    if (me) { me.id_gilda = g ? g.id : null; me.ruolo_gilda = g ? g.role : null; }
+    DB.save(true);
+    return g || null;
+  },
+};
