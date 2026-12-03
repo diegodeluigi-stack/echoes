@@ -10,6 +10,8 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<'
 const fmtDate = (s) => { if (!s) return '—'; const d = new Date(s); return isNaN(d) ? s : d.toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' }); };
 const stars = (n, max = 3) => '<span class="stars">' + Array.from({ length: max }, (_, i) => `<i class="${i < n ? 'on' : ''}">★</i>`).join('') + '</span>';
 const coin = (n, cls = '') => `<span class="cn ${cls}">${COIN_SVG}<b>${n}</b></span>`;
+const lvlStars = (l = 1) => `<span class="lvls">${'★'.repeat(Math.min(l, 5))}${l > 5 ? `<b>+${l - 5}</b>` : '☆'.repeat(5 - l)}</span>`;
+const petStars = (n = 0) => n ? `<span class="pstars">${'★'.repeat(n)}</span>` : '';
 const rarTag = (r) => `<span class="rar-tag" style="--rc:${RARITA[r]}">${r}</span>`;
 const COLORI = ['#ff8a5c', '#8f7bff', '#4fd18b', '#ff5fa2', '#ffd84d', '#5cc8ff', '#ff4d6d', '#3ddbb0', '#7b8cff', '#ffcf5c', '#c8a2ff', '#ffffff'];
 const AVATAR = ['🦊', '🐸', '🐼', '🐙', '🦄', '🐯', '🐧', '🦖', '🐝', '🐨', '🦉', '🐲'];
@@ -84,7 +86,7 @@ function refreshTop() {
   const n = me ? claimableCount() : 0;
   $$('#nav a[data-r="pass"]').forEach(a => a.classList.toggle('badge-dot', n > 0));
   $('#hubBtn').classList.toggle('badge-dot', n > 0);
-  if (me) { const next = DB.all('missioni').filter(missionUnlocked).pop(); $('#tbPlay').setAttribute('href', `#/partita/${next.id}`); }
+
 }
 function expBar(cur, need, label = 'EXP', cls = 'exp') {
   const pct = Math.min(100, cur / need * 100);
@@ -94,8 +96,9 @@ function charCardMini(p, extra = '', size = 64) {
   const cls = CLASSI[p.tipo];
   return `<div class="hero-mini">${cv('hero', p.id, size, false)}<div><b>${esc(p.nome)}</b><small>${cls.icona} ${cls.nome} · Lv ${p.livello}</small>${extra}</div></div>`;
 }
+const MONDI = { 1: ['🌱', 'Le Terre Gentili', 'Prati, caverne e dolci minacciosi.'], 2: ['🌋', 'I Confini Selvaggi', 'Spiagge, vulcani e ghiacciai pieni di sorprese.'], 3: ['🌀', 'Il Regno Oscuro', 'La sfida più dura, fino all\'Abisso del Tempo.'] };
 function missionUnlocked(m) {
-  if (m.id === 1) return true;
+  if (m.id === 1 || m.modalita === 'infinita') return true;
   const chars = DB.myChars().map(p => p.id);
   return DB.all('partite').some(pa => pa.id_missione === m.id - 1 && pa.esito === 'vittoria' && chars.includes(pa.id_personaggio));
 }
@@ -138,6 +141,8 @@ function bumpQuests(st) {
       case 'monete': inc = st.moneteBase; break; case 'forzieri': inc = st.forzieri; break; case 'vittorie': inc = st.esito === 'vittoria' ? 1 : 0; break;
       case 'partite': inc = 1; break; case 'stelle': inc = st.stelle; break; case 'nemico': inc = st.kills[s.id_nemico] || 0; break;
     }
+    if (s.tipo === 'stage') { q.ref.progresso = Math.min(s.target, Math.max(q.ref.progresso, st.stageDone || 0)); return; }
+    if (s.tipo === 'elite') inc = st.eliteKills || 0;
     q.ref.progresso = Math.min(s.target, q.ref.progresso + inc);
   });
 }
@@ -165,12 +170,27 @@ function bindQuests(root, after) {
   });
 }
 
+/* ================= SCELTA MODALITÀ ================= */
+function nextMission() { return storyMissions().filter(missionUnlocked).pop(); }
+function modeChooser() {
+  const me = DB.me(), next = nextMission(), best = bestStage(me.id), sm = storyMissions();
+  const done = sm.filter(m => DB.where('partite', pa => pa.id_missione === m.id && pa.esito === 'vittoria' && DB.myChars().some(c => c.id === pa.id_personaggio)).length).length;
+  const mo = modal(`<h2>🎮 Scegli la modalità</h2>
+    <div class="modes">
+      <a class="mode-card story" href="#/partita/${next.id}"><span class="mode-ico">📖</span><b>Storia</b><small>Continua: ${next.icona} ${esc(next.titolo)}</small>
+        <div class="bar exp"><span style="width:${done / sm.length * 100}%"></span><em>${done}/${sm.length} missioni</em></div></a>
+      <a class="mode-card endless" href="#/partita/${ENDLESS_ID}"><span class="mode-ico">♾️</span><b>Infinita</b><small>Stage senza fine: quanto resisti?</small>
+        <span class="mode-best">🏅 Record: <b>${best ? 'stage ' + best : '—'}</b></span></a>
+    </div>`, { cls: 'mode-modal' });
+  $$('a', mo.el).forEach(a => a.addEventListener('click', () => Sfx.play('click')));
+}
+$('#tbPlay').addEventListener('click', (e) => { e.preventDefault(); if (DB.me()) { closeHub(); modeChooser(); } });
+
 /* ================= PAGINE ================= */
 function pageHome() {
   const me = DB.me(), p = DB.activeChar(), g = me.id_gilda ? DB.get('gilde', me.id_gilda) : null, st = charStats(p);
   const pet = DB.activePet(), sp = pet && DB.get('specie', pet.id_specie);
-  const totStelle = DB.all('missioni').reduce((s, m) => s + bestOf(m).stelle, 0);
-  const next = DB.all('missioni').filter(missionUnlocked).pop();
+  const totStelle = storyMissions().reduce((s, m) => s + bestOf(m).stelle, 0), maxStelle = storyMissions().length * 3;
   const lv = passLevel(me.pass_xp), into = me.pass_xp - (lv - 1) * PASS_XP_LVL;
   view.innerHTML = `
   <section class="hero-banner card">
@@ -179,7 +199,7 @@ function pageHome() {
       <h1 class="title-big">ECHOES<span>Arena del Tempo</span></h1>
       <p class="lead-short">Fermati per sparare · <kbd>SPAZIO</kbd> o 🌀 per l'<b class="echo-word">Eco</b></p>
       <p class="lead">Combatti orde di mostri buffi insieme al <b>tuo passato</b>! <b>Fermati per sparare</b>, poi muoviti: premi <kbd>SPAZIO</kbd> e la tua <b class="echo-word">Eco</b> ripeterà i tuoi passi sparando al posto tuo. 💥</p>
-      <div class="row"><a class="btn big yellow wobble" href="#/partita/${next.id}">▶ GIOCA ORA</a><a class="btn" href="#/gioca">🗺️ Missioni</a></div>
+      <div class="row"><button class="btn big yellow wobble" id="playNow">▶ GIOCA ORA</button><a class="btn" href="#/partita/${ENDLESS_ID}">♾️ Infinita</a><a class="btn" href="#/gioca">🗺️ Missioni</a></div>
     </div>
     <div class="hero-art"><canvas id="heroArt"></canvas></div>
   </section>
@@ -188,7 +208,7 @@ function pageHome() {
       <div class="avatar">${me.avatar}</div>
       <div><h3>${esc(me.username)}</h3>
       <p class="muted small">${g ? `${g.emblema} ${esc(g.nome)}` : 'Nessuna gilda — <a href="#/gilde">unisciti!</a>'}</p>
-      <div class="chips">${coin(me.monete)}<span class="chip">⭐ ${totStelle}/18</span><span class="chip">🏆 ${playerTotalScore(me.id)}</span></div></div>
+      <div class="chips">${coin(me.monete)}<span class="chip">⭐ ${totStelle}/${maxStelle}</span><span class="chip">♾️ ${bestStage(me.id) || '—'}</span><span class="chip">🏆 ${playerTotalScore(me.id)}</span></div></div>
     </div>
     <a class="card char-card" href="#/personaggio/${p.id}">
       ${charCardMini(p, '', 72)}${expBar(p.esperienza, expNeeded(p.livello))}
@@ -210,6 +230,7 @@ function pageHome() {
       .map(([h, i, n, c]) => `<a class="tile ${c}" href="${h}"><span>${i}</span><b>${n}</b></a>`).join('')}
   </section>`;
   paint(view); bindQuests(view, pageHome);
+  $('#playNow').onclick = modeChooser;
   const el = $('#heroArt'), c = el.getContext('2d'), dpr = Math.min(2, devicePixelRatio || 1), W = 340, H = 270;
   el.width = W * dpr; el.height = H * dpr; el.style.width = W + 'px'; el.style.height = H + 'px'; c.scale(dpr, dpr);
   const look = heroLook(p), t0 = performance.now();
@@ -229,25 +250,40 @@ function pageHome() {
 }
 
 function pageMissioni() {
-  const p = DB.activeChar();
-  view.innerHTML = `
-  <div class="page-head"><h2>🗺️ Missioni</h2><p>Completa una missione per sbloccare la successiva. Ogni obiettivo vale una ⭐. Cerca i <b>forzieri</b> sulla mappa: contengono oggetti!</p></div>
-  <div class="card active-bar">${charCardMini(p, `<a class="link" href="#/personaggi">cambia eroe →</a>`)}<div class="row">${cv('chest', 0, 54)}${cv('chest', 1, 54)}${cv('chest', 2, 54)}</div></div>
-  <div class="missions">
-  ${DB.all('missioni').map(m => {
+  const p = DB.activeChar(), me = DB.me(), sm = storyMissions(), best = bestStage(me.id);
+  const myIds = DB.myChars().map(c => c.id);
+  const lastRuns = DB.where('partite', pa => pa.id_missione === ENDLESS_ID && myIds.includes(pa.id_personaggio)).sort((a, b) => b.data_inizio.localeCompare(a.data_inizio)).slice(0, 3);
+  const missionCard = (m) => {
     const ok = missionUnlocked(m), b = bestOf(m);
     const obj = DB.where('obiettivi', o => o.id_missione === m.id).sort((a, c) => a.numero - c.numero);
     const nem = [...new Set(DB.where('comparse', c => c.id_missione === m.id).map(c => c.id_nemico))].map(id => DB.get('nemici', id));
     return `<article class="card mission ${ok ? '' : 'locked'}" style="--amb:${m.ambientazione}">
-      <div class="m-top"><span class="m-icon">${m.icona}</span><div><h3>${m.id}. ${esc(m.titolo)}</h3><div class="diff">${'🔥'.repeat(m.difficolta)}<span>${'·'.repeat(5 - m.difficolta)}</span></div></div>${stars(b.stelle)}</div>
+      <div class="m-top"><span class="m-icon">${m.icona}</span><div><h3>${m.id}. ${esc(m.titolo)}</h3><div class="diff">${'🔥'.repeat(Math.min(5, m.difficolta))}${m.difficolta > 5 ? `<b class="hot">+${m.difficolta - 5}</b>` : `<span>${'·'.repeat(5 - m.difficolta)}</span>`}</div></div>${stars(b.stelle)}</div>
       <p>${esc(m.descrizione)}</p>
       <ul class="obj">${obj.map(o => `<li>${o.numero}. ${esc(o.descrizione)}</li>`).join('')}</ul>
       <div class="chips"><span class="chip">🌊 ${m.ondate} ondate</span>${coin('+' + m.ricompensa_monete, 'sm')}<span class="chip">✨ +${m.ricompensa_exp}</span>${b.punti ? `<span class="chip">🏆 ${b.punti}</span>` : ''}</div>
       <div class="foes">${nem.map(n => `<span title="${esc(n.nome)}" style="background:${n.colore}"></span>`).join('')}<small>${nem.map(n => esc(n.nome)).join(', ')}</small></div>
       ${ok ? `<a class="btn yellow" href="#/partita/${m.id}">▶ Gioca</a>` : `<button class="btn" disabled>🔒 Completa la missione ${m.id - 1}</button>`}
     </article>`;
-  }).join('')}
-  </div>`;
+  };
+  const worlds = [1, 2, 3].map(w => {
+    const list = sm.filter(m => m.mondo === w), st = list.reduce((a, m) => a + bestOf(m).stelle, 0), open = list.some(missionUnlocked);
+    const [ic, nome, desc] = MONDI[w];
+    return `<section class="world ${open ? '' : 'locked'}"><div class="world-head"><span class="world-ico">${ic}</span><div><h2>Mondo ${w} · ${nome}</h2><p>${desc}</p></div><span class="chip">⭐ ${st}/${list.length * 3}</span></div>
+      <div class="missions">${list.map(missionCard).join('')}</div></section>`;
+  }).join('');
+  view.innerHTML = `
+  <div class="page-head"><h2>🎮 Gioca</h2><p>Scegli la modalità: la <b>Storia</b> con ${sm.length} missioni in 3 mondi, oppure la modalità <b>Infinita</b>.</p></div>
+  <div class="mode-row">
+    <a class="card mode-big story" href="#world-1"><span class="mode-ico">📖</span><div><h3>Storia</h3><p>${sm.filter(missionUnlocked).length}/${sm.length} missioni sbloccate · ⭐ ${sm.reduce((a, m) => a + bestOf(m).stelle, 0)}/${sm.length * 3}</p></div>
+      <span class="btn yellow sm">Continua: ${nextMission().icona} ${nextMission().id}</span></a>
+    <div class="card mode-big endless"><span class="mode-ico spin">♾️</span><div><h3>Modalità Infinita</h3><p>Stage senza fine: ogni stage superato i nemici diventano più forti, ogni 5 stage arriva un boss. Gioca finché non vieni sconfitto!</p>
+      <div class="chips"><span class="chip">🏅 Record: <b>${best ? 'stage ' + best : 'nessuno'}</b></span>${lastRuns.map(r => `<span class="chip">stage ${r.stage}</span>`).join('')}</div></div>
+      <a class="btn big yellow" href="#/partita/${ENDLESS_ID}">♾️ Gioca</a></div>
+  </div>
+  <div class="card active-bar">${charCardMini(p, `<a class="link" href="#/personaggi">cambia eroe →</a>`)}<div class="row">${cv('chest', 0, 54)}${cv('chest', 1, 54)}${cv('chest', 2, 54)}</div></div>
+  <div id="world-1"></div>${worlds}`;
+  $('.mode-big.story').onclick = (e) => { e.preventDefault(); location.hash = `#/partita/${nextMission().id}`; };
   paint(view);
 }
 
@@ -274,14 +310,14 @@ function perkModal(perks) {
 function pagePartita(id) {
   const m = DB.get('missioni', +id);
   if (!m || !missionUnlocked(m)) { location.hash = '#/gioca'; return; }
-  const p = DB.activeChar(), st = charStats(p), pet = DB.activePet();
+  const p = DB.activeChar(), st = charStats(p), pet = DB.activePet(), endless = m.modalita === 'infinita', best = bestStage(DB.me().id);
   document.body.classList.add('playing');
   view.innerHTML = `
   <div class="game-wrap">
     <canvas id="gameCanvas"></canvas>
     <div class="hud">
       <div class="hud-left"><div class="hud-hero">${charCardMini(p, '', 44)}</div><div class="bar hp"><span id="hpBar"></span><em id="hpTxt"></em></div><div class="hud-perks" id="hudPerks"></div></div>
-      <div class="hud-mid"><b id="waveTxt"></b><div class="bar boss hidden" id="bossWrap"><span id="bossBar"></span><em>👑 RE CLESSIDRA</em></div></div>
+      <div class="hud-mid"><b id="waveTxt"></b><div class="bar boss hidden" id="bossWrap"><span id="bossBar"></span><em id="bossName">👑 BOSS</em></div></div>
       <div class="hud-right"><span class="chip" id="stance">🎯 Fermo: spari</span><span class="chip">🏆 <b id="scoreTxt">0</b></span><span class="chip">${COIN_SVG}<b id="coinTxt">0</b></span><span class="chip" id="lootChip">🎁 <b id="lootTxt">0</b></span><button class="icon-btn" id="pauseBtn" title="Pausa (P)">⏸</button></div>
     </div>
     <div class="hud-obj card" id="objBox"></div>
@@ -298,25 +334,26 @@ function pagePartita(id) {
     if (!game || game.state !== 'playing') return;
     game.pause();
     const mo = modal(`<h2>⏸ Pausa</h2><p class="muted">${esc(m.titolo)}</p>
-      <div class="col"><button class="btn yellow big" id="resume">▶ Riprendi</button><button class="btn" id="restart">🔁 Ricomincia</button><a class="btn" href="#/gioca">🚪 Esci dalla missione</a></div>
+      <div class="col"><button class="btn yellow big" id="resume">▶ Riprendi</button><button class="btn" id="restart">🔁 Ricomincia</button><a class="btn" href="#/gioca">🚪 ${endless ? 'Termina la corsa' : 'Esci dalla missione'}</a></div>
       <div class="help-mini"><p><kbd>WASD</kbd> muoviti · <b>fermo</b> = spari · <kbd>SPAZIO</kbd> Eco · <kbd>P</kbd> pausa</p></div>`, { onClose: () => game && game.resume() });
     $('#resume', mo.el).onclick = () => { closeModal(); game.resume(); };
     $('#restart', mo.el).onclick = () => { closeModal(); router(); };
   };
   game = new Game(E('gameCanvas'), {
-    char: p, stats: st, look: heroLook(p), mission: m, nemici, oggetti: DB.all('oggetti'),
-    pet: pet ? { specie: DB.get('specie', pet.id_specie), livello: pet.livello, nome: pet.nome } : null,
+    char: p, stats: st, look: heroLook(p), mission: m, nemici, oggetti: DB.all('oggetti'), endless,
+    pet: pet ? { specie: DB.get('specie', pet.id_specie), livello: pet.livello, nome: pet.nome, stelle: pet.stelle || 0, power: petPower(pet) } : null,
     comparse: DB.where('comparse', c => c.id_missione === m.id),
     obiettivi: DB.where('obiettivi', o => o.id_missione === m.id).sort((a, b) => a.numero - b.numero),
     onPause: pauseMenu,
     onHud: (h) => {
       hpBar.style.width = (h.hp / h.maxHp * 100) + '%'; hpTxt.textContent = `${Math.ceil(h.hp)} / ${Math.round(h.maxHp)}${h.shield ? ` · 🫧${h.shield}` : ''}`;
-      waveTxt.textContent = `Ondata ${h.wave}/${h.ondate} · ${Math.floor(h.time)}s`;
+      waveTxt.textContent = h.endless ? `♾️ Stage ${h.wave}${best ? ` · record ${best}` : ''} · ${Math.floor(h.time)}s` : `Ondata ${h.wave}/${h.ondate} · ${Math.floor(h.time)}s`;
+      waveTxt.classList.toggle('record', h.endless && best > 0 && h.wave > best);
       scoreTxt.textContent = h.score; coinTxt.textContent = h.coins; lootTxt.textContent = h.loot;
       if (h.loot !== lastLoot) { lastLoot = h.loot; E('lootChip').classList.remove('bump'); void E('lootChip').offsetWidth; E('lootChip').classList.add('bump'); }
       stance.textContent = h.moving ? '🏃 In movimento' : '🎯 Fermo: spari'; stance.classList.toggle('moving', h.moving);
       ring.style.strokeDashoffset = CIRC * (1 - h.echo); echoBtn.classList.toggle('ready', h.echo >= 1);
-      E('bossWrap').classList.toggle('hidden', h.boss == null); if (h.boss != null) E('bossBar').style.width = (h.boss * 100) + '%';
+      E('bossWrap').classList.toggle('hidden', h.boss == null); if (h.bossName) E('bossName').textContent = '👑 ' + h.bossName.toUpperCase(); if (h.boss != null) E('bossBar').style.width = (h.boss * 100) + '%';
       const pk = h.perks.map(x => x.id + x.lv).join(); if (pk !== lastPerks) { lastPerks = pk; hudPerks.innerHTML = h.perks.map(x => `<span class="pk" style="--rc:${RARITA[x.rar]}">${x.icona}<i>${x.lv}</i></span>`).join(''); }
       objBox.innerHTML = h.obj.map(o => `<div class="${o.done ? 'done' : ''}"><i>${o.done ? '⭐' : '☆'}</i><span>${esc(o.d)}</span><b>${o.label}</b></div>`).join('');
     },
@@ -328,13 +365,13 @@ function pagePartita(id) {
 }
 
 function endMatch(m, p, res) {
-  const me = DB.me(), win = res.esito === 'vittoria';
+  const me = DB.me(), win = res.esito === 'vittoria', endless = !!res.endless, oldBest = bestStage(me.id);
   const bonusGilda = me.id_gilda ? 1.1 : 1;
-  const monete = Math.round((res.monete + (win ? m.ricompensa_monete : 0)) * bonusGilda);
-  const exp = res.xp + (win ? m.ricompensa_exp : Math.round(m.ricompensa_exp * 0.2));
-  const passXp = Math.round(res.punteggio / 8) + (win ? 60 : 15);
+  const monete = Math.round((res.monete + (win ? m.ricompensa_monete : 0) + (endless ? res.stageDone * 12 : 0)) * bonusGilda);
+  const exp = res.xp + (win ? m.ricompensa_exp : endless ? res.stageDone * 18 : Math.round(m.ricompensa_exp * 0.2));
+  const passXp = Math.round(res.punteggio / 8) + (win ? 60 : 15) + (endless ? res.stageDone * 6 : 0);
   const part = DB.insert('partite', { data_inizio: new Date().toISOString().slice(0, 19), durata: res.durata, punteggio: res.punteggio, esito: res.esito,
-    stelle: res.stelle, monete_raccolte: monete, forzieri_aperti: res.forzieri, id_personaggio: p.id, id_missione: m.id });
+    stelle: res.stelle, monete_raccolte: monete, forzieri_aperti: res.forzieri, stage: endless ? res.stage : null, id_personaggio: p.id, id_missione: m.id });
   Object.entries(res.kills).forEach(([idn, q]) => DB.data.abbattimenti.push({ id_partita: part.id, id_nemico: +idn, quantita: q }));
   const lootCount = {}; res.loot.forEach(id => lootCount[id] = (lootCount[id] || 0) + 1);
   Object.entries(lootCount).forEach(([id, q]) => { DB.data.bottini.push({ id_partita: part.id, id_oggetto: +id, quantita: q }); giveItem(p, +id, q); });
@@ -348,8 +385,9 @@ function endMatch(m, p, res) {
   DB.save(); refreshTop();
   const nextM = DB.get('missioni', m.id + 1);
   const mo = modal(`
-    <div class="result ${win ? 'win' : 'lose'}">
-      <h2>${win ? '🎉 Vittoria!' : '💫 Sconfitta…'}</h2>
+    <div class="result ${win || (endless && res.stage > oldBest) ? 'win' : 'lose'}">
+      <h2>${endless ? (res.stage > oldBest ? '🏅 Nuovo record!' : '♾️ Fine corsa!') : win ? '🎉 Vittoria!' : '💫 Sconfitta…'}</h2>
+      ${endless ? `<div class="stage-big"><small>Stage raggiunto</small><b>${res.stage}</b><span>${oldBest ? `record precedente: ${oldBest}` : 'primo record!'}</span></div>` : ''}
       <div class="big-stars">${stars(res.stelle)}</div>
       <div class="res-grid">
         <div><small>Punteggio</small><b data-count="${res.punteggio}">0</b></div><div><small>Tempo</small><b>${res.durata}s</b></div>
@@ -364,13 +402,13 @@ function endMatch(m, p, res) {
       <ul class="obj res-obj">${res.obiettivi.map(o => `<li class="${o.done ? 'done' : ''}">${o.done ? '⭐' : '☆'} ${esc(o.descrizione)}</li>`).join('')}</ul>
       <div class="row center">
         <button class="btn" id="again">🔁 Riprova</button>
-        ${win && nextM ? `<a class="btn yellow" href="#/partita/${nextM.id}">Prossima ▶</a>` : ''}
+        ${!endless && win && nextM && nextM.modalita !== 'infinita' ? `<a class="btn yellow" href="#/partita/${nextM.id}">Prossima ▶</a>` : ''}
         ${lv ? `<a class="btn mint" href="#/personaggio/${p.id}">Usa i punti</a>` : ''}
         <a class="btn" href="#/gioca">🗺️ Missioni</a>
       </div>
     </div>`, { closable: false });
   $$('[data-count]', mo.el).forEach(el => countUp(el, +el.dataset.count));
-  if (win) confetti(70);
+  if (win || (endless && res.stage > oldBest)) confetti(70);
   if (lv || petLv) setTimeout(() => Sfx.play('level'), 900);
   $('#again', mo.el).onclick = () => { closeModal(); router(); };
 }
@@ -442,7 +480,7 @@ function pagePersonaggio(id, tab = 'inv') {
   const owner = DB.get('giocatori', p.id_giocatore), mine = owner.id === DB.me().id, st = charStats(p), cls = CLASSI[p.tipo];
   const inv = DB.where('inventario', i => i.id_personaggio === p.id);
   const eq = st.eq;
-  const slotBtn = (k) => { const o = eq[k]; return `<button class="slot ${o ? 'full' : ''}" data-slot="${k}" style="--rc:${o ? RARITA[o.rarita] : '#d9cfe6'}">${o ? cv('item', o.id, 56) + `<i class="lvl">${'★'.repeat(o.livello)}</i>` : `<span class="slot-ico">${SLOTS[k].icona}</span>`}<small>${SLOTS[k].nome}</small></button>`; };
+  const slotBtn = (k) => { const o = eq[k]; return `<button class="slot ${o ? 'full' : ''}" data-slot="${k}" style="--rc:${o ? RARITA[o.rarita] : '#d9cfe6'}">${o ? cv('item', o.id, 56) + `<i class="lvl">${o.livello > 1 ? '★' + o.livello : ''}</i>` : `<span class="slot-ico">${SLOTS[k].icona}</span>`}<small>${SLOTS[k].nome}</small></button>`; };
   const row = (k, base, tot) => `<tr><td>${k}</td><td>${base}</td><td>${tot !== base ? `<b class="up">${tot}</b>` : tot}</td></tr>`;
   view.innerHTML = `
   <div class="page-head"><a class="link" href="${mine ? '#/personaggi' : 'javascript:history.back()'}">← indietro</a></div>
@@ -479,7 +517,7 @@ function pagePersonaggio(id, tab = 'inv') {
       body.innerHTML = `<div class="filters">${[['', 'Tutto'], ...Object.entries(SLOTS).map(([k, s]) => [k, s.icona + ' ' + s.nome])].map(([k, l]) => `<button class="tab sm ${(slotFilter || '') === k ? 'on' : ''}" data-sf="${k}">${l}</button>`).join('')}</div>
         ${list.length ? `<div class="inv-grid">${list.map(i => { const o = DB.get('oggetti', i.id_oggetto); return `
           <button class="inv-tile ${i.equipaggiato ? 'eq' : ''}" data-inv="${o.id}" style="--rc:${RARITA[o.rarita]}">${cv('item', o.id, 62, o.rarita === 'leggendario')}
-          <b>${esc(o.nome)}</b><small>${'★'.repeat(i.livello || 1)}${'☆'.repeat(MAX_ITEM_LVL - (i.livello || 1))}</small>${i.quantita > 1 ? `<i class="qty">×${i.quantita}</i>` : ''}${i.equipaggiato ? '<i class="eq-badge">E</i>' : ''}</button>`; }).join('')}</div>`
+          <b>${esc(o.nome)}</b><small>${lvlStars(i.livello || 1)}</small>${i.quantita > 1 ? `<i class="qty" title="copie">×${i.quantita}</i>` : ''}${i.quantita > 1 && (i.livello || 1) < MAX_ITEM_LVL ? '<i class="fuse-dot">⬆</i>' : ''}${i.equipaggiato ? '<i class="eq-badge">E</i>' : ''}</button>`; }).join('')}</div>`
           : `<p class="muted">Nessun oggetto qui. ${mine ? '<a href="#/negozio">Vai al negozio →</a> o cerca i forzieri in battaglia!' : ''}</p>`}`;
       $$('[data-sf]', body).forEach(b => b.onclick = () => renderTab('inv', b.dataset.sf || null));
       $$('[data-inv]', body).forEach(b => b.onclick = () => itemModal(p, inv.find(i => i.id_oggetto === +b.dataset.inv), mine));
@@ -522,12 +560,12 @@ function pagePersonaggio(id, tab = 'inv') {
 }
 function itemModal(p, rec, mine) {
   const o = DB.get('oggetti', rec.id_oggetto), lvl = rec.livello || 1, cur = equipped(p)[o.tipo], me = DB.me();
-  const cost = upgradeCost(o, lvl);
+  const cost = upgradeCost(o, lvl), fcost = fuseCost(o, lvl), copies = rec.quantita || 1;
   const cmp = (key, mul = 1) => { if (!cur || cur.id === o.id) return ''; const d = (o[key] * itemMul(lvl) - cur[key] * itemMul(cur.livello)) * mul; return Math.abs(d) < 0.05 ? '' : `<em class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '▲' : '▼'}${Math.abs(key === 'bonus_velocita' ? d : Math.round(d)).toString().slice(0, 4)}</em>`; };
   const mo = modal(`
     <div class="item-detail" style="--rc:${RARITA[o.rarita]}">
       <div class="id-art">${cv('item', o.id, 150)}</div>
-      <h2>${esc(o.nome)}</h2><p>${rarTag(o.rarita)} <span class="chip">${SLOTS[o.tipo].icona} ${SLOTS[o.tipo].nome}</span> <span class="lvl-stars">${'★'.repeat(lvl)}${'☆'.repeat(MAX_ITEM_LVL - lvl)}</span></p>
+      <h2>${esc(o.nome)}</h2><p>${rarTag(o.rarita)} <span class="chip">${SLOTS[o.tipo].icona} ${SLOTS[o.tipo].nome}</span> <span class="lvl-stars">${lvlStars(lvl)}</span> <span class="chip">×${copies} ${copies > 1 ? 'copie' : 'copia'}</span></p>
       <p class="muted">${esc(o.descrizione || '')}</p>
       <div class="id-stats">
         ${o.bonus_attacco ? `<div>⚔️ Attacco <b>+${Math.round(o.bonus_attacco * itemMul(lvl))}</b>${cmp('bonus_attacco')}</div>` : ''}
@@ -539,15 +577,22 @@ function itemModal(p, rec, mine) {
       ${cur && cur.id !== o.id ? `<p class="small muted">Confronto con: <b>${esc(cur.nome)}</b> (equipaggiato)</p>` : ''}
       ${mine ? `<div class="row center">
         <button class="btn ${rec.equipaggiato ? '' : 'yellow'}" id="eqBtn">${rec.equipaggiato ? 'Togli' : 'Equipaggia'}</button>
-        ${lvl < MAX_ITEM_LVL ? `<button class="btn mint" id="upBtn" ${me.monete < cost ? 'disabled' : ''}>⬆️ Potenzia → ${'★'.repeat(lvl + 1)} · ${coin(cost, 'sm')}</button>` : '<span class="chip hot">Livello massimo!</span>'}
-      </div><p class="small muted">Ogni potenziamento aumenta i bonus del 25%.</p>` : ''}
+        ${lvl < COIN_ITEM_LVL ? `<button class="btn mint" id="upBtn" ${me.monete < cost ? 'disabled' : ''}>⬆️ Potenzia → ★${lvl + 1} · ${coin(cost, 'sm')}</button>` : ''}
+        ${lvl < MAX_ITEM_LVL ? `<button class="btn ${copies > 1 && me.monete >= fcost ? 'yellow pulse' : ''}" id="fuseBtn" ${copies > 1 && me.monete >= fcost ? '' : 'disabled'}>🔥 Fondi una copia → ★${lvl + 1} · ${coin(fcost, 'sm')}</button>` : '<span class="chip hot">Livello massimo ★10!</span>'}
+      </div><p class="small muted">Ogni livello aumenta i bonus del 25%. Con le monete arrivi a ★5; per andare oltre (fino a ★10) <b>fondi le copie doppie</b>: comprale nel negozio o trovale nei forzieri.${copies < 2 && lvl < MAX_ITEM_LVL ? ' <b>Ti serve un\'altra copia di questo oggetto.</b>' : ''}</p>` : ''}
     </div>`, { cls: 'item-modal' });
   if (!mine) return;
   $('#eqBtn', mo.el).onclick = () => { equipRec(p, rec, !rec.equipaggiato); Sfx.play('equip'); mo.close(); pagePersonaggio(p.id); };
   const up = $('#upBtn', mo.el);
   if (up) up.onclick = () => {
     if (me.monete < cost) return; me.monete -= cost; rec.livello = lvl + 1; DB.save(); refreshTop();
-    Sfx.play('level'); toast(`${esc(o.nome)} potenziato a ${'★'.repeat(rec.livello)}!`, 'ok'); mo.close(); pagePersonaggio(p.id); itemModal(p, rec, mine);
+    Sfx.play('level'); toast(`${esc(o.nome)} potenziato a ★${rec.livello}!`, 'ok'); mo.close(); pagePersonaggio(p.id); itemModal(p, rec, mine);
+  };
+  const fu = $('#fuseBtn', mo.el);
+  if (fu) fu.onclick = () => {
+    if ((rec.quantita || 1) < 2 || me.monete < fcost || lvl >= MAX_ITEM_LVL) return;
+    me.monete -= fcost; rec.quantita -= 1; rec.livello = lvl + 1; DB.save(); refreshTop();
+    Sfx.play('legend'); confetti(40); toast(`🔥 Fusione riuscita! ${esc(o.nome)} ora è ★${rec.livello}`, 'ok'); mo.close(); pagePersonaggio(p.id); itemModal(p, rec, mine);
   };
 }
 
@@ -618,8 +663,8 @@ function hatch(eggId, onDone) {
   const dup = DB.myPets().find(c => c.id_specie === sp.id);
   // il pet viene salvato SUBITO: se la pagina cambia durante l'animazione non si perde nulla
   let born = null;
-  if (dup) { dup.esperienza += 150; while (dup.livello < MAX_PET_LVL && dup.esperienza >= petExpNeeded(dup.livello)) { dup.esperienza -= petExpNeeded(dup.livello); dup.livello++; } }
-  else { born = DB.insert('compagni', { nome: sp.nome.split(' ')[0], livello: 1, esperienza: 0, data_schiusa: new Date().toISOString().slice(0, 19), id_giocatore: me.id, id_specie: sp.id, id_uovo: egg.id }); if (!me.id_compagno_attivo) me.id_compagno_attivo = born.id; }
+  if (dup) { dup.copie = (dup.copie || 0) + 1; dup.esperienza += 60; while (dup.livello < MAX_PET_LVL && dup.esperienza >= petExpNeeded(dup.livello)) { dup.esperienza -= petExpNeeded(dup.livello); dup.livello++; } }
+  else { born = DB.insert('compagni', { nome: sp.nome.split(' ')[0], livello: 1, esperienza: 0, stelle: 0, copie: 0, data_schiusa: new Date().toISOString().slice(0, 19), id_giocatore: me.id, id_specie: sp.id, id_uovo: egg.id }); if (!me.id_compagno_attivo) me.id_compagno_attivo = born.id; }
   DB.save();
   const mo = modal(`<div class="hatch"><h2 id="hTitle">🥚 ${esc(egg.nome)}</h2><p class="muted" id="hSub">Tocca l'uovo per farlo schiudere!</p>
     <canvas id="hatchCv"></canvas><div id="hInfo" class="hatch-info hidden"></div></div>`, { closable: false, cls: 'hatch-modal' });
@@ -672,11 +717,11 @@ function hatch(eggId, onDone) {
   function showInfo() {
     el.removeEventListener('pointerdown', tap);
     $('#hTitle', mo.el).innerHTML = `${rarTag(sp.rarita)} ${esc(sp.nome)}!`;
-    $('#hSub', mo.el).textContent = dup ? 'Ce l\'hai già: diventa più forte!' : 'È nato un nuovo amico!';
+    $('#hSub', mo.el).textContent = dup ? 'Doppione! Ottieni una copia per farlo evolvere' : 'È nato un nuovo amico!';
     const info = $('#hInfo', mo.el); info.classList.remove('hidden');
     if (sp.rarita !== 'comune') { Sfx.play('legend'); confetti(sp.rarita === 'leggendario' ? 120 : 60); }
     if (dup) {
-      info.innerHTML = `<p><b>${esc(dup.nome)}</b> riceve <b>+150 exp</b> (ora livello ${dup.livello})</p><p class="muted">${esc(sp.descrizione)}</p><button class="btn yellow big" id="hOk">Evviva! 🎉</button>`;
+      info.innerHTML = `<p><b>${esc(dup.nome)}</b> riceve <b>+1 copia</b> (ora ne ha ${dup.copie}) e +60 exp. ${dup.stelle < MAX_PET_STARS ? 'Vai nella pagina Pet per farlo <b>evolvere</b>! ⭐' : ''}</p><p class="muted">${esc(sp.descrizione)}</p><button class="btn yellow big" id="hOk">Evviva! 🎉</button>`;
     } else {
       info.innerHTML = `<p class="muted">${esc(sp.descrizione)}</p><label class="fld">Dagli un nome<input id="petName" maxlength="16" value="${esc(sp.nome.split(' ')[0])}"></label><button class="btn yellow big" id="hOk">Benvenuto! 🎉</button>`;
     }
@@ -689,14 +734,19 @@ function hatch(eggId, onDone) {
 function pagePet() {
   const me = DB.me(), pets = DB.myPets(), act = DB.activePet(), asp = act && DB.get('specie', act.id_specie);
   const ownedSp = new Set(pets.map(x => x.id_specie));
-  const abil = (sp, lvl) => { const m = 1 + 0.1 * (lvl - 1); return { attacca: `Graffio: ${Math.round(sp.valore * m * 100)}% del tuo attacco`, raccoglie: 'Raccoglie monete e gemme per te', velocita: `+${Math.round(sp.valore * m * 100)}% velocità`, scudo: `Bolla ogni ${(sp.valore / m).toFixed(1)}s`, fortuna: `+${Math.round(sp.valore * m * 100)}% monete`, eco: `Eco -${(sp.valore * m).toFixed(1)}s`, cura: `+${(sp.valore * m).toFixed(1)} HP/s`, fuoco: 'Palle di fuoco a ricerca', arcobaleno: `+${(sp.valore * m).toFixed(1)} HP/s e +15% danno`, rinascita: 'Rinasci una volta + fuoco' }[sp.abilita]; };
+  const abil = (sp, c) => { const m = petPower(c); return { attacca: `Graffio: ${Math.round(sp.valore * m * 100)}% del tuo attacco`, raccoglie: 'Raccoglie monete e gemme per te', velocita: `+${Math.round(sp.valore * m * 100)}% velocità`, scudo: `Bolla ogni ${(sp.valore / m).toFixed(1)}s`, fortuna: `+${Math.round(sp.valore * m * 100)}% monete`, eco: `Eco -${(sp.valore * m).toFixed(1)}s`, cura: `+${(sp.valore * m).toFixed(1)} HP/s`, fuoco: 'Palle di fuoco a ricerca', arcobaleno: `+${(sp.valore * m).toFixed(1)} HP/s e +15% danno`, rinascita: 'Rinasci una volta + fuoco', gelo: `Gelo: rallenta i nemici (${Math.round(sp.valore * m * 55)}% attacco)`, fulmine: `Fulmine a catena su 3 nemici (${Math.round(sp.valore * m * 80)}% attacco)`, critico: `+${Math.round(sp.valore * m * 100)}% colpo critico`, esperienza: `+${Math.round(sp.valore * m * 100)}% esperienza` }[sp.abilita]; };
   view.innerHTML = `
   <div class="page-head"><h2>🐾 Pet</h2><p>Compra un uovo, fallo schiudere e porta in battaglia un amico che ti aiuta! I pet salgono di livello giocando.</p></div>
   <section class="pet-top">
     <div class="card pet-show" style="--rc:${asp ? RARITA[asp.rarita] : '#d9cfe6'}">
-      ${asp ? `<div class="pedestal big glow">${cv('pet', asp.id, 210)}</div><h2>${esc(act.nome)}</h2><p>${rarTag(asp.rarita)} <span class="chip">${esc(asp.nome)}</span> <span class="chip">Lv ${act.livello}/${MAX_PET_LVL}</span></p>
+      ${asp ? `<div class="pedestal big glow">${cv('pet', asp.id, 210)}</div><h2>${esc(act.nome)}</h2><p>${rarTag(asp.rarita)} <span class="chip">${esc(asp.nome)}</span> <span class="chip">Lv ${act.livello}/${MAX_PET_LVL}</span> ${petStars(act.stelle)}</p>
         ${act.livello < MAX_PET_LVL ? expBar(act.esperienza, petExpNeeded(act.livello)) : '<span class="chip hot">Livello massimo!</span>'}
-        <p class="ability">✨ ${abil(asp, act.livello)}</p><button class="btn sm" id="rename">✏️ Rinomina</button>`
+        <p class="ability">✨ ${abil(asp, act)}</p>
+        <div class="evolve"><div class="ev-stars">${Array.from({ length: MAX_PET_STARS }, (_, i) => `<i class="${i < (act.stelle || 0) ? 'on' : ''}">★</i>`).join('')}</div>
+        ${(act.stelle || 0) < MAX_PET_STARS ? `<p class="small">Evoluzione: <b>+25% forza</b> per stella · copie: <b>${act.copie || 0}</b></p>
+          <button class="btn ${(act.copie || 0) >= 1 && me.monete >= evolveCost(asp, act.stelle || 0) ? 'yellow pulse' : ''}" id="evolve" ${(act.copie || 0) >= 1 && me.monete >= evolveCost(asp, act.stelle || 0) ? '' : 'disabled'}>🌟 Evolvi → ★${(act.stelle || 0) + 1} · 1 copia + ${coin(evolveCost(asp, act.stelle || 0), 'sm')}</button>
+          ${(act.copie || 0) < 1 ? '<p class="small muted">Le copie arrivano quando da un uovo nasce un pet che hai già.</p>' : ''}` : '<span class="chip hot">Evoluzione massima! 👑</span>'}</div>
+        <button class="btn sm" id="rename">✏️ Rinomina</button>`
         : `<div class="pedestal big">${cv('egg', 1, 200)}</div><h2>Nessun compagno</h2><p class="muted">Compra il tuo primo uovo qui accanto!</p>`}
     </div>
     <div class="card eggs"><h3>🥚 Uova</h3><p class="muted small">Più l'uovo è raro, più è facile trovare pet epici e leggendari.</p>
@@ -706,7 +756,7 @@ function pagePet() {
     </div>
   </section>
   ${pets.length ? `<div class="card"><h3>🏠 I tuoi pet (${pets.length})</h3><div class="pet-grid">${pets.map(x => { const sp = DB.get('specie', x.id_specie); return `
-    <button class="pet-tile ${act && act.id === x.id ? 'sel' : ''}" data-pet="${x.id}" style="--rc:${RARITA[sp.rarita]}">${cv('pet', sp.id, 90)}<b>${esc(x.nome)}</b><small>Lv ${x.livello} · ${sp.rarita}</small>${act && act.id === x.id ? '<i class="eq-badge">✔</i>' : ''}</button>`; }).join('')}</div></div>` : ''}
+    <button class="pet-tile ${act && act.id === x.id ? 'sel' : ''}" data-pet="${x.id}" style="--rc:${RARITA[sp.rarita]}">${cv('pet', sp.id, 90)}<b>${esc(x.nome)}</b><small>Lv ${x.livello} · ${sp.rarita}</small>${petStars(x.stelle)}${x.copie ? `<i class="qty" title="copie">×${x.copie}</i>` : ''}${act && act.id === x.id ? '<i class="eq-badge">✔</i>' : ''}</button>`; }).join('')}</div></div>` : ''}
   <div class="card"><h3>📖 Collezione ${ownedSp.size}/${DB.all('specie').length}</h3><div class="pet-grid">${DB.all('specie').map(sp => { const own = ownedSp.has(sp.id); return `
     <div class="pet-tile dex ${own ? '' : 'unknown'}" style="--rc:${RARITA[sp.rarita]}">${cv('pet', sp.id, 76, own, own ? '' : 'data-sil="1"')}<b>${own ? esc(sp.nome) : '???'}</b><small>${sp.rarita}</small></div>`; }).join('')}</div></div>`;
   paint(view);
@@ -716,6 +766,13 @@ function pagePet() {
     me.monete -= u.prezzo; DB.save(); refreshTop(); hatch(u.id, pagePet);
   });
   $$('[data-pet]').forEach(b => b.onclick = () => { me.id_compagno_attivo = +b.dataset.pet; DB.save(); Sfx.play('pet'); toast('Compagno scelto per la battaglia! 🐾', 'ok'); pagePet(); });
+  const ev = $('#evolve');
+  if (ev) ev.onclick = () => {
+    const cost = evolveCost(asp, act.stelle || 0);
+    if ((act.copie || 0) < 1 || me.monete < cost || (act.stelle || 0) >= MAX_PET_STARS) return;
+    me.monete -= cost; act.copie -= 1; act.stelle = (act.stelle || 0) + 1; DB.save(); refreshTop();
+    Sfx.play('hatch'); confetti(act.stelle >= MAX_PET_STARS ? 120 : 60); toast(`🌟 ${esc(act.nome)} si è evoluto: ★${act.stelle}! Ora è più forte.`, 'ok'); pagePet();
+  };
   const rn = $('#rename');
   if (rn) rn.onclick = () => {
     const mo = modal(`<h2>✏️ Nuovo nome</h2><label class="fld"><input id="nn" maxlength="16" value="${esc(act.nome)}"></label><button class="btn yellow full" id="ok">Salva</button>`);
@@ -832,19 +889,20 @@ function pageGilda(id) {
   if (l) l.onclick = () => { me.id_gilda = null; me.ruolo_gilda = null; DB.save(); toast('Hai lasciato la gilda'); pageGilda(id); };
 }
 function pageClassifica(filter) {
-  const ms = DB.all('missioni'), mid = +filter || 0, me = DB.me();
-  const parts = DB.where('partite', pa => !mid || pa.id_missione === mid).sort((a, b) => b.punteggio - a.punteggio).slice(0, 25);
+  const ms = storyMissions(), mid = +filter || 0, me = DB.me(), inf = mid === ENDLESS_ID;
+  const parts = DB.where('partite', pa => inf ? pa.id_missione === ENDLESS_ID : (!mid ? pa.id_missione !== ENDLESS_ID : pa.id_missione === mid))
+    .sort((a, b) => inf ? (b.stage - a.stage) || (b.punteggio - a.punteggio) : b.punteggio - a.punteggio).slice(0, 25);
   const players = DB.all('giocatori').map(g => ({ g, s: playerTotalScore(g.id) })).sort((a, b) => b.s - a.s).slice(0, 10);
   const medal = (i) => ['🥇', '🥈', '🥉'][i] || `${i + 1}`;
   view.innerHTML = `
   <div class="page-head"><h2>🏆 Classifica</h2><p>I migliori punteggi di tutti i giocatori.</p></div>
   <div class="grid-2">
     <div class="card"><h3>Migliori partite</h3>
-      <div class="tabs small">${[{ id: 0, icona: '🌍' }, ...ms].map(m => `<a class="tab sm ${m.id === mid ? 'on' : ''}" href="#/classifica/${m.id}">${m.icona}${m.id ? ' ' + m.id : ' Tutte'}</a>`).join('')}</div>
-      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Eroe</th><th>Missione</th><th>⭐</th><th>Tempo</th><th>Punti</th></tr></thead><tbody>
+      <div class="tabs small"><a class="tab sm ${!mid ? 'on' : ''}" href="#/classifica/0">🌍 Storia</a><a class="tab sm special ${inf ? 'on' : ''}" href="#/classifica/${ENDLESS_ID}">♾️ Infinita</a>${ms.map(m => `<a class="tab sm ${m.id === mid ? 'on' : ''}" href="#/classifica/${m.id}">${m.icona} ${m.id}</a>`).join('')}</div>
+      <div class="tbl-wrap"><table class="tbl"><thead><tr><th>#</th><th>Eroe</th><th>${inf ? 'Stage' : 'Missione'}</th><th>⭐</th><th>Tempo</th><th>Punti</th></tr></thead><tbody>
       ${parts.map((pa, i) => { const p = DB.get('personaggi', pa.id_personaggio), g = p && DB.get('giocatori', p.id_giocatore), m = DB.get('missioni', pa.id_missione);
         if (!p) return ''; return `<tr class="${g.id === me.id ? 'me' : ''}"><td>${medal(i)}</td><td><a href="#/personaggio/${p.id}">${CLASSI[p.tipo].icona} ${esc(p.nome)}</a><br><small class="muted">${g.avatar} ${esc(g.username)}</small></td>
-        <td>${m.icona} ${m.id}</td><td>${pa.stelle}</td><td>${pa.durata}s</td><td><b>${pa.punteggio}</b></td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Nessuna partita</td></tr>'}
+        <td>${inf ? `<b class="stage-pill">${pa.stage}</b>` : `${m.icona} ${m.id}`}</td><td>${pa.stelle}</td><td>${pa.durata}s</td><td><b>${pa.punteggio}</b></td></tr>`; }).join('') || '<tr><td colspan="6" class="muted">Nessuna partita</td></tr>'}
       </tbody></table></div>
     </div>
     <div class="card"><h3>Top giocatori</h3>
@@ -1018,6 +1076,8 @@ $('#soundBtn').onclick = () => { DB.data.meta.sound = !DB.data.meta.sound; DB.sa
 $('#setBtn').onclick = settingsModal;
 document.addEventListener('click', (e) => { if (e.target.closest('.btn, .tile, .tab, .slot, .inv-tile, .cos-tile, .pet-tile')) Sfx.play('click'); });
 
+// pausa automatica se l'app va in secondo piano (telefono bloccato, cambio app o scheda)
+document.addEventListener('visibilitychange', () => { if (document.hidden && game && game.state === 'playing' && game.o.onPause) game.o.onPause(); });
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; $('#installBtn').classList.remove('hidden'); });
 $('#installBtn').onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#installBtn').classList.add('hidden'); };

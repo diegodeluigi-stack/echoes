@@ -43,17 +43,21 @@ Strategia: corri per schivare e lascia combattere il tuo passato. I nemici sconf
 - **25 oggetti** in 4 slot (arma, armatura, elmo, accessorio) e 4 rarità.
   - Si vedono addosso all'eroe e si **potenziano** fino a ★★★★★.
   - Alcuni hanno effetti speciali: critico, magnete, rigenerazione, fortuna, Eco più veloce.
+- **Fusione degli oggetti doppi**: con le monete un oggetto arriva fino a ★5. Se hai più copie dello stesso oggetto (comprate o trovate nei forzieri) puoi **fonderle** per salire fino a **★10**. Le armi oltre ★5 brillano.
+- **Evoluzione dei pet**: quando da un uovo nasce un pet che hai già ottieni una **copia**. Con copia + monete il pet **evolve** fino a 5 stelle: +25% di forza per stella e diventa più grande in battaglia.
 - **Punti abilità**: 2 per ogni livello, da spendere in vita, attacco, velocità o nell'attributo della classe.
 - **20 cosmetici** (cappelli, scie, aure) per l'aspetto dell'eroe, venduti nel Guardaroba o sbloccati col Pass.
 - **Forzieri casuali** sulla mappa, di legno, argento o magici. Contengono oggetti veri, che restano nell'inventario dopo la partita.
 - **Nemici élite** con corona: hanno più vita e lasciano un forziere quando vengono sconfitti.
-- **Pet**: si comprano **uova** (con probabilità diverse per ogni rarità) e si schiudono con un'animazione. Ci sono 10 specie.
-  - Il pet ti segue in battaglia e ti aiuta: graffia, raccoglie monete, para i colpi, cura, sputa fuoco, ti fa rinascere…
+- **Pet**: si comprano **uova** (5 tipi, con probabilità diverse per ogni rarità) e si schiudono con un'animazione. Ci sono **32 specie**.
+  - Il pet ti segue in battaglia e ti aiuta: graffia, raccoglie monete, para i colpi, cura, sputa fuoco, congela, lancia fulmini a catena, ti fa rinascere…
   - Sale di livello mentre giochi.
 - **Potenziamenti a rarità** tra un'ondata e l'altra: carte comuni, rare, epiche o leggendarie, con la possibilità di cambiarle.
 - **Missioni giornaliere**: 3 sfide nuove ogni giorno.
 - **Pass battaglia a 100 livelli**: avanza con l'XP e dà monete, oggetti, uova e cosmetici esclusivi.
-- 6 missioni con boss finale, gilde, classifica, ricerca, effetti sonori, coriandoli, vibrazione su telefono, impostazioni.
+- **18 missioni della Storia in 3 mondi** (Le Terre Gentili, I Confini Selvaggi, Il Regno Oscuro), con 12 tipi di nemici e 2 boss.
+- **Modalità Infinita**: stage senza fine. Ogni stage superato i nemici diventano più forti, ogni 5 stage arriva un boss e l'arena cambia colore. Si gioca finché non si viene sconfitti e c'è una classifica dedicata al record di stage.
+- Gilde, classifica, ricerca, effetti sonori, coriandoli, vibrazione su telefono, impostazioni, menu hub per telefono e tablet.
 
 ## 🗄️ Il database
 

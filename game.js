@@ -9,6 +9,9 @@
 'use strict';
 
 const WORLD = { w: 1600, h: 1000 };
+/* Modalità Infinita: colori dell'arena che cambiano ogni 5 stage e nemici che si sbloccano */
+const ENDLESS_BG = ['#bdf0c4', '#d8ccff', '#ffe0c2', '#cfe6f7', '#ffd6dd', '#fff1b8', '#ffc9b0', '#d6f3ff', '#e8d8ff', '#d0c8f0'];
+const ENDLESS_UNLOCK = [[1, 1], [2, 2], [3, 4], [4, 5], [5, 6], [7, 8], [8, 9], [9, 11], [10, 12], [11, 14]]; // [id nemico, dallo stage]
 const easeOutBack = (k) => { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(k - 1, 3) + c1 * Math.pow(k - 1, 2); };
 
 /* ---------------- Audio sintetizzato ---------------- */
@@ -218,7 +221,8 @@ class Game {
     this.enemies = []; this.bullets = []; this.ebullets = []; this.pickups = []; this.parts = []; this.texts = []; this.echoes = []; this.hist = []; this.rings = [];
     this.corpses = []; this.chests = []; this.pops = [];
     this.mission = o.mission; this.comparse = o.comparse; this.obiettivi = o.obiettivi; this.nemici = o.nemici; this.oggetti = o.oggetti || [];
-    this.hpMul = 1 + 0.15 * (o.mission.difficolta - 1);
+    this.endless = !!o.endless;
+    this.hpMul = 1 + 0.15 * (o.mission.difficolta - 1); this.dmgMul = 1; this.xpMul = 1; this.eliteKills = 0; this.bolts = [];
     this.wave = 0; this.queue = []; this.spawnT = 0; this.time = 0; this.score = 0; this.kills = {}; this.totalKills = 0; this.echoKills = 0; this.echoUses = 0;
     this.coins = 0; this.xp = 0; this.loot = []; this.chestsOpened = 0; this.chestT = rand(9, 14);
     this.state = 'playing'; this.won = false; this.banner = null; this.shake = 0; this.cam = { x: this.p.x, y: this.p.y };
@@ -230,13 +234,15 @@ class Game {
     // pet
     this.pet = null;
     if (o.pet) {
-      const sp = o.pet.specie, lm = 1 + 0.1 * (o.pet.livello - 1);
-      this.pet = { sp, lvl: o.pet.livello, lm, x: this.p.x - 50, y: this.p.y + 30, look: { x: 1, y: 0 }, cd: 1.5, moving: false, dash: 0, shieldT: 0, revived: false, nome: o.pet.nome };
+      const sp = o.pet.specie, lm = o.pet.power || (1 + 0.1 * (o.pet.livello - 1));
+      this.pet = { sp, lvl: o.pet.livello, lm, stelle: o.pet.stelle || 0, x: this.p.x - 50, y: this.p.y + 30, look: { x: 1, y: 0 }, cd: 1.5, moving: false, dash: 0, shieldT: 0, revived: false, nome: o.pet.nome };
       if (sp.abilita === 'velocita') this.p.speed *= 1 + sp.valore * lm;
       if (sp.abilita === 'eco') this.echo.cd = Math.max(2, this.echo.cd - sp.valore * lm);
       if (sp.abilita === 'fortuna') this.coinMul += sp.valore * lm;
       if (sp.abilita === 'raccoglie') this.p.magnet += sp.valore * 0.5;
       if (sp.abilita === 'arcobaleno') this.p.dmgMul *= 1.15;
+      if (sp.abilita === 'critico') this.p.crit += sp.valore * lm;
+      if (sp.abilita === 'esperienza') this.xpMul += sp.valore * lm;
     }
     this._bind(); this._resize();
     this.startWave(1);
@@ -290,15 +296,39 @@ class Game {
   startWave(n) {
     this.wave = n; this.waveDone = false; this.rerolls = 0;
     this.p.shield = this.p.waveShield;
-    const list = [];
-    this.comparse.filter(c => c.ondata === n).forEach(c => { for (let i = 0; i < c.quantita; i++) list.push(c.id_nemico); });
+    let list = [];
+    if (this.endless) list = this.endlessWave(n);
+    else this.comparse.filter(c => c.ondata === n).forEach(c => { for (let i = 0; i < c.quantita; i++) list.push(c.id_nemico); });
     for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [list[i], list[j]] = [list[j], list[i]]; }
     const bi = list.findIndex(id => this.nemici[id].comportamento === 'boss');
     if (bi >= 0) { const [bid] = list.splice(bi, 1); list.unshift(bid); }
     this.queue = list; this.spawnT = 1.6;
     const isBoss = bi >= 0;
+    if (this.endless) {
+      const nuovo = ENDLESS_UNLOCK.find(([, st]) => st === n);
+      this.banner = { text: isBoss ? `STAGE ${n} · BOSS!` : `Stage ${n}`, sub: n === 1 ? 'Resisti il più a lungo possibile!' : nuovo ? `Nuovo nemico: ${this.nemici[nuovo[0]].nome}` : `Nemici +${Math.round((this.hpMul - 1) * 100)}% più forti`, t: 2.3 };
+      Sfx.play('wave'); return;
+    }
     this.banner = { text: isBoss ? 'ARRIVA IL BOSS!' : `Ondata ${n}/${this.mission.ondate}`, sub: isBoss ? 'Usa la tua Eco!' : (n === 1 ? 'Fermati per sparare · SPAZIO per l\'Eco' : ''), t: 2.3 };
     Sfx.play('wave');
+  }
+  effDiff() { return this.endless ? 1 + Math.floor(this.wave / 3) : this.mission.difficolta; }
+  endlessWave(n) {
+    // difficoltà crescente: più nemici, più vita, più danno, nuovi tipi ogni pochi stage
+    this.hpMul = 1 + 0.13 * (n - 1); this.dmgMul = 1 + 0.045 * (n - 1);
+    const old = this.bg; this.bg = ENDLESS_BG[Math.floor((n - 1) / 5) % ENDLESS_BG.length];
+    if (old !== this.bg) for (let i = 0; i < 40; i++) this.part(this.p.x + rand(-300, 300), this.p.y + rand(-200, 200), this.bg, 200, 'star');
+    const pool = ENDLESS_UNLOCK.filter(([, st]) => st <= n).map(([id]) => id);
+    const boss = n % 5 === 0;
+    let count = Math.min(70, Math.round(6 + n * 2.4)); if (boss) count = Math.round(count * 0.5);
+    const list = [];
+    for (let i = 0; i < count; i++) {
+      const recent = pool.slice(-3), id = Math.random() < 0.55 ? recent[Math.floor(Math.random() * recent.length)] : pool[Math.floor(Math.random() * pool.length)];
+      if (this.nemici[id].comportamento === 'tank' && Math.random() < 0.5) continue;
+      list.push(id);
+    }
+    if (boss) list.push(n >= 15 ? 12 : 6);
+    return list;
   }
   spawnEnemy(idN) {
     const n = this.nemici[idN];
@@ -309,11 +339,12 @@ class Game {
       y = side === 2 ? 50 : side === 3 ? WORLD.h - 50 : rand(50, WORLD.h - 50);
       tries++;
     } while (Math.hypot(x - this.p.x, y - this.p.y) < 380 && tries < 20);
-    const elite = n.comportamento !== 'boss' && this.mission.difficolta >= 2 && Math.random() < 0.025 + 0.01 * this.mission.difficolta;
+    const diff = this.effDiff();
+    const elite = n.comportamento !== 'boss' && diff >= 2 && Math.random() < 0.025 + 0.01 * Math.min(diff, 8);
     let r = { insegui: 20, zigzag: 15, tank: 34, fantasma: 22, sparatore: 24, boss: 70 }[n.comportamento];
     if (elite) r *= 1.35;
-    const hp = Math.round(n.hp * this.hpMul * (elite ? 3 : 1));
-    const e = { id: idN, x, y, r, hp, maxHp: hp, dmg: Math.round(n.danno * (elite ? 1.3 : 1)), speed: n.velocita * 70 * (0.9 + Math.random() * 0.2), comp: n.comportamento, color: n.colore,
+    const hp = Math.round(n.hp * (n.comportamento === 'boss' && this.endless ? 0.3 + 0.06 * this.wave : this.hpMul) * (elite ? 3 : 1));
+    const e = { id: idN, x, y, r, hp, maxHp: hp, dmg: Math.round(n.danno * this.dmgMul * (elite ? 1.3 : 1)), speed: n.velocita * 70 * (0.9 + Math.random() * 0.2), comp: n.comportamento, color: n.colore,
       punti: n.punti * (elite ? 3 : 1), exp: n.exp * (elite ? 3 : 1), seed: Math.random() * 10, flash: 0, hurt: 0, t: 0, timer: rand(1, 3), alpha: 1, spawnIn: 0.7, vx: 0, vy: 0, windup: 0, elite };
     if (e.comp === 'boss') { e.x = WORLD.w / 2; e.y = 140; this.boss = e; e.timer = 2.5; e.timer2 = 6; }
     this.enemies.push(e);
@@ -392,6 +423,7 @@ class Game {
     const nc = big ? 30 : e.elite ? 6 : e.comp === 'tank' ? 3 : (Math.random() < 0.55 ? 1 : 0);
     for (let i = 0; i < nc; i++) drop('coin', 1, 200);
     if (Math.random() < 0.05) drop('heart', 1, 40);
+    if (e.elite) this.eliteKills++;
     if (e.elite) this.spawnChest(e.x, e.y, Math.random() < 0.3 ? 2 : 1);
     if (this.p.vamp) { this.p.hp = Math.min(this.p.maxHp, this.p.hp + this.p.vamp); }
     if (e === this.boss) this.boss = null;
@@ -413,7 +445,7 @@ class Game {
         pet.revived = true; p.hp = p.maxHp * 0.5; p.inv = 2;
         this.texts.push({ x: p.x, y: p.y - 50, text: 'RINASCITA!', color: '#ff7b39', t: 0, big: true });
         this.rings.push({ x: p.x, y: p.y, r: 20, max: 260, color: '#ff7b39', t: 0, fill: true }); Sfx.play('legend');
-        for (const e of this.enemies) if (Math.hypot(e.x - p.x, e.y - p.y) < 260) this.damage(e, p.atk * 4, false, 0, 0);
+        for (const e of this.enemies) if (Math.hypot(e.x - p.x, e.y - p.y) < 260) { if (pet.sp.colore2 === '#ffffff') e.slow = 4; this.damage(e, p.atk * 4, false, 0, 0); }
         for (let i = 0; i < 40; i++) this.part(p.x, p.y, i % 2 ? '#ffd84d' : '#ff7b39', 400, 'star');
         return;
       }
@@ -449,7 +481,7 @@ class Game {
     for (let i = 0; i < coins; i++) this.pickups.push({ x: ch.x, y: ch.y, type: 'coin', val: 1, t: 0, vx: rand(-220, 220), vy: rand(-220, 220), z: 0, vz: rand(300, 520), ph: Math.random() * 6 });
     for (let i = 0; i < 20; i++) this.part(ch.x, ch.y - 20, ['#ffd84d', '#fff', '#ff5fa2'][i % 3], 300, 'star');
     if (Math.random() < itemChance && this.oggetti.length) {
-      const d = this.mission.difficolta, w = [[60 - d * 6, 32, 7 + d * 3, 1 + d], [30 - d * 3, 45, 20 + d * 2, 5 + d], [5, 35, 42, 18 + d * 2]][ch.tier];
+      const d = Math.min(8, this.effDiff()), w = [[60 - d * 6, 32, 7 + d * 3, 1 + d], [30 - d * 3, 45, 20 + d * 2, 5 + d], [5, 35, 42, 18 + d * 2]][ch.tier];
       let r = Math.random() * w.reduce((a, b) => a + b, 0), rar = 'comune';
       for (let i = 0; i < 4; i++) { r -= w[i]; if (r <= 0) { rar = RARITA_ORD[i]; break; } }
       const pool = this.oggetti.filter(o => o.rarita === rar);
@@ -490,6 +522,7 @@ class Game {
   objProgress(o) {
     const hpPct = Math.round(this.p.hp / this.p.maxHp * 100);
     switch (o.tipo) {
+      case 'stage': { const c2 = Math.max(0, this.wave - 1); return { label: `${Math.min(c2, o.target)}/${o.target}`, done: c2 >= o.target }; }
       case 'completa': return { label: this.won ? '✔' : `${Math.max(0, this.wave - 1)}/${this.mission.ondate}`, done: this.won };
       case 'uccisioni': { const c = o.id_nemico ? (this.kills[o.id_nemico] || 0) : this.totalKills; return { label: `${Math.min(c, o.target)}/${o.target}`, done: c >= o.target }; }
       case 'eco': return { label: `${Math.min(this.echoKills, o.target)}/${o.target}`, done: this.echoKills >= o.target };
@@ -505,11 +538,12 @@ class Game {
     Sfx.play(win ? 'win' : 'lose');
     const hpPct = Math.round(this.p.hp / this.p.maxHp * 100);
     const obj = this.obiettivi.map(o => ({ ...o, ...this.objProgress(o) }));
-    const stelle = win ? obj.filter(x => x.done).length : 0;
+    const stelle = (win || this.endless) ? obj.filter(x => x.done).length : 0;
     let punteggio = this.score + this.coins * 5;
+    if (this.endless) punteggio += Math.max(0, this.wave - 1) * 150 + stelle * 150;
     if (win) punteggio += 200 * this.mission.difficolta + hpPct * 3 + Math.max(0, 300 - Math.floor(this.time)) * 2 + stelle * 150;
     if (win) for (let i = 0; i < 80; i++) this.parts.push({ x: this.p.x + rand(-300, 300), y: this.p.y - rand(300, 500), vx: rand(-60, 60), vy: rand(100, 300), life: 3, t: 0, color: ['#ffd84d', '#ff5fa2', '#5cc8ff', '#3ddbb0', '#b18cff'][i % 5], r: rand(4, 8), kind: 'conf', rot: rand(0, TAU), vr: rand(-10, 10), g: 1 });
-    const res = { esito: win ? 'vittoria' : 'sconfitta', durata: Math.round(this.time), punteggio: Math.round(punteggio), monete: Math.round(this.coins * this.coinMul), moneteBase: this.coins, xp: this.xp,
+    const res = { esito: win ? 'vittoria' : 'sconfitta', durata: Math.round(this.time), punteggio: Math.round(punteggio), monete: Math.round(this.coins * this.coinMul), moneteBase: this.coins, xp: Math.round(this.xp * this.xpMul), endless: this.endless, stage: this.endless ? this.wave : null, stageDone: Math.max(0, this.wave - 1), eliteKills: this.eliteKills,
       kills: { ...this.kills }, totalKills: this.totalKills, echoKills: this.echoKills, echoUses: this.echoUses, hpPct, obiettivi: obj, stelle, loot: [...this.loot], forzieri: this.chestsOpened };
     setTimeout(() => { if (!this.dead) this.o.onEnd(res); }, 1400);
   }
@@ -560,7 +594,8 @@ class Game {
         this.vacuum -= dt;
         if (this.vacuum <= 0) {
           this.vacuum = null; this.waveDone = true;
-          if (this.wave >= this.mission.ondate) this.end(true);
+          if (this.endless) { p.hp = Math.min(p.maxHp, p.hp + p.maxHp * 0.12); this.texts.push({ x: p.x, y: p.y - 50, text: `STAGE ${this.wave} SUPERATO!`, color: '#ffd84d', t: 0, big: true, long: true }); }
+          if (!this.endless && this.wave >= this.mission.ondate) this.end(true);
           else { this.state = 'perk'; const pool = this.rollPerks(); setTimeout(() => { if (!this.dead) this.o.onPerk(pool); }, 450); }
         }
       }
@@ -604,6 +639,7 @@ class Game {
       if (e.spawnIn > 0) { e.spawnIn -= dt; if (e.spawnIn <= 0) { for (let i = 0; i < 8; i++) this.part(e.x, e.y + e.r * 0.6, '#ffffff', 120, 'smoke'); } continue; }
       const dx = p.x - e.x, dy = p.y - e.y, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
       let sp = e.speed;
+      if (e.slow > 0) { e.slow -= dt; sp *= 0.45; if (Math.random() < 0.08) this.part(e.x + rand(-e.r, e.r), e.y + rand(-e.r, e.r), '#bff4ff', 40, 'star'); }
       switch (e.comp) {
         case 'insegui': { const h = Math.abs(Math.sin(e.t * 7 + e.seed)); sp *= 0.4 + h * 1.0; e.vx = ux * sp; e.vy = uy * sp; break; }
         case 'zigzag': { const w = Math.sin(e.t * 5 + e.seed) * 1.1; e.vx = (ux - uy * w) * sp; e.vy = (uy + ux * w) * sp; break; }
@@ -666,6 +702,7 @@ class Game {
         if (e.dead || e.spawnIn > 0 || b.hit.has(e) || (e.comp === 'fantasma' && e.alpha < 0.4)) continue;
         if ((e.x - b.x) ** 2 + (e.y - b.y) ** 2 < (e.r + b.r) ** 2) {
           b.hit.add(e); const l = Math.hypot(b.vx, b.vy) || 1;
+          if (b.kind === 'gelo') e.slow = 2.2;
           this.damage(e, b.dmg, b.echo, b.vx / l, b.vy / l, b.knock || 1);
           for (let i = 0; i < 5; i++) this.part(b.x, b.y, b.echo ? '#7ef9ff' : '#fff6b0', 140);
           if (b.kind === 'shuriken' && b.bounces > 0) {
@@ -720,6 +757,7 @@ class Game {
     if (this.parts.length > 600) this.parts.splice(0, this.parts.length - 600);
     for (const t of this.texts) t.t += dt; this.texts = this.texts.filter(t => t.t < (t.long ? 1.8 : 0.9));
     for (const r of this.rings) r.t += dt; this.rings = this.rings.filter(r => r.t < 0.45);
+    for (const bo of this.bolts) bo.t += dt; this.bolts = this.bolts.filter(bo => bo.t < 0.25);
     for (const a of this.amb) { a.y -= a.v * dt; a.x += Math.sin(this.time + a.ph) * 10 * dt; if (a.y < -10) { a.y = WORLD.h + 10; a.x = rand(0, WORLD.w); } }
     this.shake = Math.max(0, this.shake - dt * 40);
     if (this.banner) { this.banner.t -= dt; if (this.banner.t <= 0) this.banner = null; }
@@ -727,8 +765,8 @@ class Game {
     this.hudT -= dt;
     if (this.hudT <= 0 && this.o.onHud) {
       this.hudT = 0.1;
-      this.o.onHud({ hp: p.hp, maxHp: p.maxHp, wave: this.wave, ondate: this.mission.ondate, score: this.score, coins: this.coins, time: this.time, moving: p.moving, shield: p.shield,
-        echo: this.echo.charge / this.echo.cd, boss: this.boss ? this.boss.hp / this.boss.maxHp : null, perks: this.perkList, loot: this.loot.length,
+      this.o.onHud({ endless: this.endless, hp: p.hp, maxHp: p.maxHp, wave: this.wave, ondate: this.mission.ondate, score: this.score, coins: this.coins, time: this.time, moving: p.moving, shield: p.shield,
+        echo: this.echo.charge / this.echo.cd, boss: this.boss ? this.boss.hp / this.boss.maxHp : null, bossName: this.boss ? this.nemici[this.boss.id].nome : null, perks: this.perkList, loot: this.loot.length,
         obj: this.obiettivi.map(o => ({ d: o.descrizione, ...this.objProgress(o) })) });
     }
   }
@@ -757,6 +795,13 @@ class Game {
     switch (sp.abilita) {
       case 'attacca':
         if (pet.cd <= 0) { const tg = this.nearest(pet.x, pet.y, 190); if (tg) { pet.cd = 0.85; pet.dash = 0.15; pet.dx = tg.x; pet.dy = tg.y; this.damage(tg, Math.max(6, p.atk * sp.valore * pow), false, 0, 0); this.rings.push({ x: tg.x, y: tg.y, r: 6, max: 34, color: '#ffb36b', t: 0 }); Sfx.play('pet'); } } break;
+      case 'gelo':
+        if (pet.cd <= 0) { const tg = this.nearest(pet.x, pet.y, 520); if (tg) { pet.cd = 1.0; const a = Math.atan2(tg.y - pet.y, tg.x - pet.x);
+          this.bullets.push({ kind: 'gelo', x: pet.x, y: pet.y - 20, vx: Math.cos(a) * 460, vy: Math.sin(a) * 460, speed: 460, r: 11, life: 1.4, dmg: Math.max(6, p.atk * 0.55 * sp.valore * pow), pierce: 1, homing: true, rot: 0, echo: false, hit: new Set(), trail: [] }); Sfx.play('pet'); } } break;
+      case 'fulmine':
+        if (pet.cd <= 0) { let from = { x: pet.x, y: pet.y - 20 }; const hit = new Set(); let n = 0;
+          for (let k = 0; k < 3; k++) { const tg = this.nearest(from.x, from.y, k ? 240 : 420, hit); if (!tg) break; hit.add(tg); this.bolts.push({ x1: from.x, y1: from.y, x2: tg.x, y2: tg.y, t: 0 }); this.damage(tg, Math.max(6, p.atk * 0.8 * sp.valore * pow), false); from = tg; n++; }
+          if (n) { pet.cd = 2.0; Sfx.play('crit'); } } break;
       case 'fuoco': case 'rinascita':
         if (pet.cd <= 0) { const tg = this.nearest(pet.x, pet.y, 520); if (tg) { pet.cd = sp.abilita === 'fuoco' ? 1.1 : 1.6; const a = Math.atan2(tg.y - pet.y, tg.x - pet.x);
           this.bullets.push({ kind: 'fuoco', x: pet.x, y: pet.y - 20, vx: Math.cos(a) * 480, vy: Math.sin(a) * 480, speed: 480, r: 11, life: 1.4, dmg: Math.max(8, p.atk * (sp.abilita === 'fuoco' ? 0.9 : 0.6) * pow), pierce: 0, homing: true, rot: 0, echo: false, hit: new Set(), trail: [] }); Sfx.play('pet'); } } break;
@@ -849,12 +894,15 @@ class Game {
         const blink = p.inv > 0 && Math.floor(t * 20) % 2 === 0;
         drawHero(c, p.x, p.y, p.r, { ...this.look, look: p.look, moving: p.moving, aim: p.aim, alpha: blink ? 0.45 : 1 }, t);
         if (p.shield > 0 || (this.pet && this.pet.sp.abilita === 'scudo' && this.pet.shieldT <= 0)) { c.save(); c.globalAlpha = 0.5 + Math.sin(t * 5) * 0.15; c.beginPath(); c.arc(p.x, p.y, p.r * 1.55, 0, TAU); c.fillStyle = 'rgba(123,224,255,.2)'; c.fill(); c.lineWidth = 3; c.strokeStyle = '#7be0ff'; c.stroke(); c.restore(); }
-      } else if (o.pet) drawPet(c, this.pet.x, this.pet.y, 15, this.pet.sp, t, { look: this.pet.look, moving: this.pet.moving });
+      } else if (o.pet) drawPet(c, this.pet.x, this.pet.y, 15 + this.pet.stelle * 1.3, this.pet.sp, t, { look: this.pet.look, moving: this.pet.moving });
       else if (o.ec) drawHero(c, o.ec.x, o.ec.y, p.r, { ...this.look, look: o.ec.look, moving: o.ec.moving, aim: o.ec.aim, ghost: true, alpha: 0.62, aura: null }, t);
       else if (o.cp) {
         const k = o.cp.t / 0.22; c.save(); c.globalAlpha = 1 - k; c.translate(o.cp.x, o.cp.y); c.scale(1 + k * 0.5, 1 - k * 0.3); c.translate(-o.cp.x, -o.cp.y);
         drawEnemy(c, { ...o.cp, flash: 1, hurt: 1, alpha: 1 }, t, p); c.restore();
-      } else drawEnemy(c, o.e, t, p);
+      } else {
+        drawEnemy(c, o.e, t, p);
+        if (o.e.slow > 0) { c.save(); c.globalAlpha = 0.35; c.fillStyle = '#9ff0ff'; c.beginPath(); c.arc(o.e.x, o.e.y, o.e.r * 1.05, 0, TAU); c.fill(); c.restore(); }
+      }
     }
     // proiettili
     for (const b of this.bullets) {
@@ -885,6 +933,8 @@ class Game {
           c.restore(); c.save();
           c.fillStyle = 'rgba(30,10,60,.18)'; c.beginPath(); c.ellipse(b.x, b.y + 8, 10, 4, 0, 0, TAU); c.fill();
           c.translate(b.x, b.y - b.z); c.rotate(b.t * 12); c.scale(0.3, 0.3); c.lineWidth = 4; c.strokeStyle = INK; ITEM_SHAPES.pozione(c, b.echo ? '#7ef9ff' : '#4fd18b', '#fff', t); break;
+        case 'gelo':
+          c.rotate(b.rot); c.fillStyle = rad(c, 0, 0, 1, b.r * 2, ['#ffffff', '#7be0ff', 'rgba(123,224,255,0)']); c.beginPath(); c.arc(0, 0, b.r * 2, 0, TAU); c.fill(); star(c, 0, 0, b.r, b.r * 0.4, 6, 0); fs(c, '#e6fbff', 2, '#3da5ff'); break;
         case 'fuoco':
           c.fillStyle = rad(c, 0, 0, 1, b.r * 2, ['#fff3a0', '#ff7b39', 'rgba(255,77,109,0)']); c.beginPath(); c.arc(0, 0, b.r * 2, 0, TAU); c.fill(); break;
         default:
@@ -906,6 +956,16 @@ class Game {
       else { c.fillStyle = q.color; c.beginPath(); c.arc(q.x, q.y, q.r, 0, TAU); c.fill(); }
     }
     c.globalAlpha = 1;
+    // fulmini a catena dei pet
+    for (const bo of this.bolts) {
+      c.save(); c.globalAlpha = 1 - bo.t / 0.25; c.lineCap = 'round';
+      for (const [w, col] of [[9, 'rgba(92,200,255,.45)'], [4, '#ffffff']]) {
+        c.beginPath(); c.moveTo(bo.x1, bo.y1);
+        for (let k = 1; k < 6; k++) { const f = k / 6; c.lineTo(bo.x1 + (bo.x2 - bo.x1) * f + rand(-12, 12), bo.y1 + (bo.y2 - bo.y1) * f + rand(-12, 12)); }
+        c.lineTo(bo.x2, bo.y2); c.lineWidth = w; c.strokeStyle = col; c.stroke();
+      }
+      c.restore();
+    }
     // particelle ambientali
     for (const a of this.amb) { c.globalAlpha = 0.35 + Math.sin(t * 2 + a.ph) * 0.25; c.fillStyle = '#ffffff'; c.beginPath(); c.arc(a.x, a.y, a.s, 0, TAU); c.fill(); }
     c.globalAlpha = 1;

@@ -1,7 +1,8 @@
 -- =========================================================
---  ECHOES · Arena del Tempo — Schema logico SQL (v2)
+--  ECHOES · Arena del Tempo — Schema logico SQL (v4)
 --  Generato dallo schema E/R dell'app (db.js).
 --  Generalizzazione Personaggio -> 6 classi: una tabella per il padre + una per ogni figlia.
+--  La modalità Infinita è una riga di 'missioni' con modalita = 'infinita'; le partite salvano lo stage.
 --  Le chiavi esterne sono aggiunte in fondo con ALTER TABLE.
 -- =========================================================
 
@@ -140,6 +141,8 @@ CREATE TABLE missioni (
   descrizione         VARCHAR(250),
   icona               VARCHAR(8) NOT NULL,
   difficolta          INTEGER NOT NULL,
+  mondo               INTEGER NOT NULL,
+  modalita            VARCHAR(20) CHECK (modalita IN ('storia','infinita')) NOT NULL,
   ondate              INTEGER NOT NULL,
   ricompensa_monete   INTEGER NOT NULL,
   ricompensa_exp      INTEGER NOT NULL,
@@ -182,6 +185,7 @@ CREATE TABLE partite (
   stelle              INTEGER NOT NULL,
   monete_raccolte     INTEGER NOT NULL,
   forzieri_aperti     INTEGER NOT NULL,
+  stage               INTEGER,
   id_personaggio      INTEGER NOT NULL,
   id_missione         INTEGER NOT NULL,
   PRIMARY KEY (id)
@@ -208,7 +212,7 @@ CREATE TABLE specie (
   rarita              VARCHAR(20) NOT NULL,
   colore              CHAR(7) NOT NULL,
   colore2             CHAR(7) NOT NULL,
-  abilita             VARCHAR(20) CHECK (abilita IN ('attacca','raccoglie','velocita','scudo','fortuna','eco','cura','fuoco','arcobaleno','rinascita')) NOT NULL,
+  abilita             VARCHAR(20) CHECK (abilita IN ('attacca','raccoglie','velocita','scudo','fortuna','eco','cura','fuoco','arcobaleno','rinascita','gelo','fulmine','critico','esperienza')) NOT NULL,
   valore              DECIMAL(5,2) NOT NULL,
   descrizione         VARCHAR(120) NOT NULL,
   PRIMARY KEY (id)
@@ -235,6 +239,8 @@ CREATE TABLE compagni (
   nome                VARCHAR(30) NOT NULL,
   livello             INTEGER NOT NULL,
   esperienza          INTEGER NOT NULL,
+  stelle              INTEGER NOT NULL,
+  copie               INTEGER CHECK (copie >= 0) NOT NULL,
   data_schiusa        TIMESTAMP NOT NULL,
   id_giocatore        INTEGER NOT NULL,
   id_specie           INTEGER NOT NULL,
@@ -376,16 +382,17 @@ ALTER TABLE riscatti_pass ADD FOREIGN KEY (id_giocatore) REFERENCES giocatori(id
 ALTER TABLE riscatti_pass ADD FOREIGN KEY (numero) REFERENCES livelli_pass(numero);
 
 -- ---------- Esempi di query ----------
--- Classifica: le 10 migliori partite
--- SELECT g.username, p.nome, m.titolo, pa.punteggio FROM partite pa
+-- Classifica della modalità Infinita (stage più alto)
+-- SELECT g.username, p.nome, pa.stage, pa.punteggio FROM partite pa
 --   JOIN personaggi p ON p.id = pa.id_personaggio JOIN giocatori g ON g.id = p.id_giocatore
---   JOIN missioni m ON m.id = pa.id_missione ORDER BY pa.punteggio DESC LIMIT 10;
+--   JOIN missioni m ON m.id = pa.id_missione WHERE m.modalita = 'infinita'
+--   ORDER BY pa.stage DESC, pa.punteggio DESC LIMIT 10;
 --
--- Oggetti trovati nei forzieri da un giocatore
--- SELECT o.nome, o.rarita, SUM(b.quantita) FROM bottini b JOIN partite pa ON pa.id = b.id_partita
---   JOIN personaggi p ON p.id = pa.id_personaggio JOIN oggetti o ON o.id = b.id_oggetto
---   WHERE p.id_giocatore = 1 GROUP BY o.id, o.nome, o.rarita;
+-- Stelle ottenute per ogni mondo da un giocatore
+-- SELECT m.mondo, SUM(best.stelle) FROM missioni m JOIN (
+--   SELECT pa.id_missione, MAX(pa.stelle) AS stelle FROM partite pa JOIN personaggi p ON p.id = pa.id_personaggio
+--   WHERE p.id_giocatore = 1 GROUP BY pa.id_missione) best ON best.id_missione = m.id GROUP BY m.mondo;
 --
--- Pet di ogni giocatore con la loro specie
+-- Pet di ogni giocatore con specie e rarità
 -- SELECT g.username, c.nome, s.nome AS specie, s.rarita, c.livello FROM compagni c
 --   JOIN giocatori g ON g.id = c.id_giocatore JOIN specie s ON s.id = c.id_specie;

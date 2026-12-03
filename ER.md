@@ -1,4 +1,4 @@
-# ECHOES · Entità, attributi e relazioni (v2)
+# ECHOES · Entità, attributi e relazioni (v4)
 
 Generato dallo schema dell'app (`db.js`). Diagrammi: [er-diagram.svg](er-diagram.svg) (principale) e [er-estensioni.svg](er-estensioni.svg) (pet, pass, cosmetici, sfide).
 
@@ -10,6 +10,13 @@ Generato dallo schema dell'app (`db.js`). Diagrammi: [er-diagram.svg](er-diagram
 | 2 relazioni N:M | 8: Inventario, Catalogo, Comparsa, Abbattimento, Bottino, Guardaroba, Progresso, Riscatto |
 | 1 generalizzazione | Personaggio → Guerriero / Mago / Arciere / Ninja / Paladino / Alchimista (totale, esclusiva) |
 | 1 entità debole | Obiettivo, identificata da Missione + numero |
+
+## Contenuti dei dati
+
+- 18 missioni della Storia in 3 mondi + 1 missione speciale per la **modalità Infinita** (`modalita = 'infinita'`)
+- 12 tipi di nemici (2 boss)
+- 32 specie di pet e 5 tipi di uova
+- 25 oggetti, 20 cosmetici, 12 sfide giornaliere, 100 livelli del pass
 
 ## Giocatore
 
@@ -165,7 +172,7 @@ Generato dallo schema dell'app (`db.js`). Diagrammi: [er-diagram.svg](er-diagram
 
 ## Missione
 
-*Entità* — Livello con ondate di nemici.
+*Entità* — Livello con ondate di nemici, diviso in 3 mondi. La missione speciale con modalita = infinita è la modalità Infinita (stage senza fine).
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
@@ -173,7 +180,9 @@ Generato dallo schema dell'app (`db.js`). Diagrammi: [er-diagram.svg](er-diagram
 | titolo | VARCHAR(60) | UNIQUE | sì |
 | descrizione | VARCHAR(250) |  | no |
 | icona | VARCHAR(8) |  | sì |
-| difficolta | INTEGER 1-5 |  | sì |
+| difficolta | INTEGER 1-10 |  | sì |
+| mondo | INTEGER |  | sì |
+| modalita | ENUM('storia','infinita') |  | sì |
 | ondate | INTEGER |  | sì |
 | ricompensa_monete | INTEGER |  | sì |
 | ricompensa_exp | INTEGER |  | sì |
@@ -210,7 +219,7 @@ Generato dallo schema dell'app (`db.js`). Diagrammi: [er-diagram.svg](er-diagram
 
 ## Partita
 
-*Entità* — Una partita giocata.
+*Entità* — Una partita giocata. In modalità Infinita salva anche lo stage raggiunto.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
@@ -222,6 +231,7 @@ Generato dallo schema dell'app (`db.js`). Diagrammi: [er-diagram.svg](er-diagram
 | stelle | INTEGER 0-3 |  | sì |
 | monete_raccolte | INTEGER |  | sì |
 | forzieri_aperti | INTEGER |  | sì |
+| stage | INTEGER |  | no |
 | id_personaggio | INTEGER | FK → Personaggio | sì |
 | id_missione | INTEGER | FK → Missione | sì |
 
@@ -252,7 +262,7 @@ Generato dallo schema dell'app (`db.js`). Diagrammi: [er-diagram.svg](er-diagram
 | rarita | ENUM(...) |  | sì |
 | colore | CHAR(7) |  | sì |
 | colore2 | CHAR(7) |  | sì |
-| abilita | ENUM('attacca','raccoglie','velocita','scudo','fortuna','eco','cura','fuoco','arcobaleno','rinascita') |  | sì |
+| abilita | ENUM('attacca','raccoglie','velocita','scudo','fortuna','eco','cura','fuoco','arcobaleno','rinascita','gelo','fulmine','critico','esperienza') |  | sì |
 | valore | DECIMAL(5,2) |  | sì |
 | descrizione | VARCHAR(120) |  | sì |
 
@@ -275,7 +285,7 @@ Generato dallo schema dell'app (`db.js`). Diagrammi: [er-diagram.svg](er-diagram
 
 ## Compagno
 
-*Entità* — Pet posseduto da un giocatore, nato da un uovo.
+*Entità* — Pet posseduto da un giocatore, nato da un uovo. I doppioni diventano copie che servono per farlo evolvere (stelle).
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
@@ -283,6 +293,8 @@ Generato dallo schema dell'app (`db.js`). Diagrammi: [er-diagram.svg](er-diagram
 | nome | VARCHAR(30) |  | sì |
 | livello | INTEGER 1-10 |  | sì |
 | esperienza | INTEGER |  | sì |
+| stelle | INTEGER 0-5 |  | sì |
+| copie | INTEGER ≥ 0 |  | sì |
 | data_schiusa | DATETIME |  | sì |
 | id_giocatore | INTEGER | FK → Giocatore | sì |
 | id_specie | INTEGER | FK → Specie | sì |
@@ -316,14 +328,14 @@ Generato dallo schema dell'app (`db.js`). Diagrammi: [er-diagram.svg](er-diagram
 
 ## Inventario
 
-*Relazione N:M Personaggio ↔ Oggetto* — Oggetti posseduti (1 equipaggiato per slot) e livello di potenziamento.
+*Relazione N:M Personaggio ↔ Oggetto* — Oggetti posseduti (1 equipaggiato per slot), numero di copie e livello di potenziamento: le copie doppie si fondono per salire fino a ★10.
 
 | Attributo | Tipo | Chiave | Obbligatorio |
 |---|---|---|---|
 | id_personaggio | INTEGER | PK, FK | sì |
 | id_oggetto | INTEGER | PK, FK | sì |
 | quantita | INTEGER |  | sì |
-| livello | INTEGER 1-5 |  | sì |
+| livello | INTEGER 1-10 |  | sì |
 | equipaggiato | BOOLEAN |  | sì |
 
 ## Catalogo
