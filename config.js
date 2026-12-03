@@ -13,8 +13,8 @@
    (salvataggio solo sul dispositivo, gilde e classifiche di prova).
    ========================================================= */
 window.ECHOES_CONFIG = {
-  supabaseUrl: '',          // es. 'https://abcdefghijkl.supabase.co'
-  supabaseAnonKey: '',      // es. 'eyJhbGciOi...' oppure 'sb_publishable_...'
+  supabaseUrl: 'https://qhydebjlhearcofrbrif.supabase.co',          // es. 'https://abcdefghijkl.supabase.co'
+  supabaseAnonKey: 'sb_publishable_EWjDl1MjocVMvLZwNPe7bA_yq2x3HkH',      // es. 'eyJhbGciOi...' oppure 'sb_publishable_...'
 
   // metodi di accesso da mostrare (attivali anche su Supabase → Authentication → Providers)
   login: {
