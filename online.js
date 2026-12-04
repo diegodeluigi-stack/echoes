@@ -68,17 +68,18 @@ function emailModal(mode = 'login', link = false) {
     ${!link && mode === 'login' ? '<button class="link-btn" id="forgot">Password dimenticata?</button>' : ''}
     <button class="link-btn hidden" id="resend">📨 Non è arrivata? Invia di nuovo l’email di conferma</button>
     <p class="small muted" id="msg"></p>
-    <p class="mail-quota" id="quota"></p>`, { cls: 'auth-modal' });
+    <p class="mail-quota hidden" id="quota"></p>`, { cls: 'auth-modal' });
   $$('[data-m]', mo.el).forEach(t => t.onclick = () => { mo.close(); emailModal(t.dataset.m); });
   const go = $('#go', mo.el), msg = $('#msg', mo.el), rs = $('#resend', mo.el), qEl = $('#quota', mo.el);
   let tick = 0;
   const showQuota = () => {
     if (!document.body.contains(qEl)) { clearInterval(tick); return; }
     const q = Cloud.mailQuota();
-    qEl.className = 'mail-quota ' + (q.left ? (q.left === 1 ? 'low' : 'ok') : 'out');
-    qEl.innerHTML = q.left
-      ? `✉️ Email disponibili: <b>${q.left}</b> su ${q.limit} quest’ora${q.wait ? ` · prossima tra ${fmtWait(q.wait)}` : ''}`
-      : `⏳ Forse le email sono finite (si ricaricano tra <b>${fmtWait(q.resetIn)}</b>): puoi comunque riprovare.`;
+    // si mostra solo quando le email sono finite
+    qEl.classList.toggle('hidden', !!q.left);
+    if (q.left) return;
+    qEl.className = 'mail-quota out';
+    qEl.innerHTML = `⛔ Email esaurite: riprova tra <b>${fmtWait(q.resetIn)}</b>`;
     qEl.title = 'Servono per la conferma della registrazione e il recupero della password. Accedere con email e password non ne consuma.';
   };
   tick = setInterval(showQuota, 1000); showQuota();
@@ -112,9 +113,10 @@ function emailModal(mode = 'login', link = false) {
   const fg = $('#forgot', mo.el);
   if (fg) fg.onclick = async () => {
     const email = $('#em', mo.el).value.trim(); if (!okEmail(email)) return toast('Scrivi prima la tua email', 'err');
-    try { await Cloud.resetPassword(email); msg.innerHTML = '📬 Se l’email è registrata riceverai un link per scegliere una nuova password (controlla anche lo spam).'; }
+    busy(fg, true);
+    try { await Cloud.resetPassword(email); msg.innerHTML = '📬 Se l’email è registrata riceverai un link per scegliere una nuova password (controlla anche lo spam).'; toast('Email di recupero inviata!', 'ok'); }
     catch (e) { toast(mailErr(e), 'err'); }
-    showQuota();
+    busy(fg, false); showQuota();
   };
 }
 
