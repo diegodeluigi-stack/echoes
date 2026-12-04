@@ -893,3 +893,10 @@ body.auth .tabbar, body.auth .top-actions, body.auth .topbar .nav { display: non
 .center-txt { text-align: center; color: #fff; }
 #cloudPill { font-size: 1.05rem; }
 @media (max-width: 1024px), (hover: none) and (pointer: coarse) { .top-actions #cloudPill:not(.hidden) { display: inline-block !important; } }
+
+/* pulsante Account: avatar + pallino di stato del salvataggio */
+#cloudPill { position: relative; font-size: 1.25rem; }
+#cloudPill::after { content: ''; position: absolute; right: -3px; bottom: -3px; width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--ink); background: #3ddbb0; }
+#cloudPill[data-status="saving"]::after { background: #ffd84d; animation: pulseDot 1s infinite; }
+#cloudPill[data-status="offline"]::after, #cloudPill[data-status="error"]::after { background: #ff4d6d; }
+#cloudPill[data-status="guest"]::after { background: #c9c2d6; }

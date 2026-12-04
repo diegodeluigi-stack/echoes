@@ -89,7 +89,7 @@ const Cloud = {
 
   /* ---------- accesso ---------- */
   async guest() { const { error } = await this.sb.auth.signInAnonymously(); if (error) throw error; },
-  async google() { const { error } = await this.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: this.redirectUrl() } }); if (error) throw error; },
+  async google() { const { error } = await this.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: this.redirectUrl(), queryParams: { prompt: 'select_account' } } }); if (error) throw error; },
   async emailSignIn(email, password) { const { error } = await this.sb.auth.signInWithPassword({ email, password }); if (error) throw error; },
   async emailSignUp(email, password) {
     const { data, error } = await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: this.redirectUrl() } });
@@ -103,7 +103,7 @@ const Cloud = {
 
   /* ---------- da ospite ad account vero (stesso utente, progressi conservati) ---------- */
   async linkEmail(email, password) { const { error } = await this.sb.auth.updateUser({ email, password }, { emailRedirectTo: this.redirectUrl() }); if (error) throw error; },
-  async linkGoogle() { const { error } = await this.sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: this.redirectUrl() } }); if (error) throw error; },
+  async linkGoogle() { const { error } = await this.sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: this.redirectUrl(), queryParams: { prompt: 'select_account' } } }); if (error) throw error; },
   async linkPhoneSend(phone) { const { error } = await this.sb.auth.updateUser({ phone }); if (error) throw error; },
   async linkPhoneVerify(phone, token) {
     const { error } = await this.sb.auth.verifyOtp({ phone, token, type: 'phone_change' }); if (error) throw error;

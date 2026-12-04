@@ -132,17 +132,22 @@ function guestLock(what) {
 }
 const guestBanner = () => Cloud.isGuest ? `<div class="card guest-banner"><span>👤</span><div><b>Stai giocando come ospite.</b><small>Crea un account per salvare per sempre i progressi e sbloccare gilde e classifiche.</small></div><button class="btn yellow sm" onclick="upgradeModal()">Crea account</button></div>` : '';
 
-/* ---------------- account nelle impostazioni ---------------- */
+/* ---------------- finestra Account (separata dalle Impostazioni) ---------------- */
 function accountHtml() {
   if (!Cloud.enabled) return '<p class="small muted">Modalità offline: i progressi sono salvati solo su questo dispositivo.</p>';
   const u = Cloud.user || {}, st = { saved: '☁️ Salvato nel cloud', saving: '⏳ Salvataggio…', offline: '📴 Offline: salverò appena torna la connessione', error: '⚠️ Salvataggio non riuscito, riprovo', off: '' }[Cloud.status] || '';
   return `<div class="account-box">
-    <h3>👤 Account</h3>
     <p><b>${esc(Cloud.profile ? Cloud.profile.username : (DB.me() || {}).username || '')}</b> · accesso con <b>${Cloud.provider()}</b>${u.email ? ` · ${esc(u.email)}` : ''}${u.phone ? ` · +${esc(String(u.phone).replace(/^\+/, ''))}` : ''}</p>
     <p class="small">${st}${Cloud.lastSync ? ` · ${Cloud.lastSync.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' })}` : ''}</p>
     ${Cloud.isGuest ? '<button class="btn yellow sm" id="acUp">🚀 Crea account (tieni i progressi)</button>' : ''}
     <div class="row center"><button class="btn sm" id="acOut">🚪 Esci</button><button class="btn red sm" id="acDel">🗑️ Elimina account</button></div>
   </div>`;
+}
+function accountModal() {
+  if (!Cloud.enabled || !Cloud.user) return settingsModal();
+  const av = Cloud.profile ? Cloud.profile.avatar : (DB.me() || {}).avatar || '👤';
+  const mo = modal(`<h2>${esc(av)} Account</h2>${accountHtml()}<p class="small"><a href="privacy.html" target="_blank">Privacy</a> · <a href="termini.html" target="_blank">Termini</a></p>`, { cls: 'auth-modal' });
+  bindAccount(mo);
 }
 function bindAccount(mo) {
   const up = $('#acUp', mo.el); if (up) up.onclick = () => { mo.close(); upgradeModal(); };
@@ -176,8 +181,10 @@ function passwordRecoveryModal() {
 function updateCloudPill() {
   const el = $('#cloudPill'); if (!el) return;
   el.classList.toggle('hidden', !Cloud.enabled || !Cloud.user);
-  el.textContent = Cloud.isGuest ? '👤' : ({ saving: '⏳', offline: '📴', error: '⚠️' }[Cloud.status] || '☁️');
-  el.title = Cloud.isGuest ? 'Ospite: crea un account' : ({ saving: 'Salvataggio…', offline: 'Offline', error: 'Salvataggio non riuscito' }[Cloud.status] || 'Salvato nel cloud');
+  // mostra l'avatar del giocatore + un pallino con lo stato del salvataggio
+  el.textContent = Cloud.profile ? Cloud.profile.avatar : ((DB.me() || {}).avatar || '👤');
+  el.dataset.status = Cloud.isGuest ? 'guest' : Cloud.status;
+  el.title = 'Account · ' + (Cloud.isGuest ? 'ospite: crea un account' : ({ saving: 'salvataggio…', offline: 'offline', error: 'salvataggio non riuscito' }[Cloud.status] || 'salvato nel cloud'));
 }
 
 /* ---------------- gilde online ---------------- */

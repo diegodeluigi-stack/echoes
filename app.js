@@ -981,19 +981,18 @@ function pageDatabase(sel) {
 function settingsModal() {
   const m = DB.data.meta;
   const mo = modal(`<h2>⚙️ Impostazioni</h2>
-    ${accountHtml()}
     <div class="settings">
       <label class="switch"><input type="checkbox" id="sSound" ${m.sound ? 'checked' : ''}><span></span>🔊 Suoni ed effetti</label>
       <label class="switch"><input type="checkbox" id="sShake" ${m.shake !== false ? 'checked' : ''}><span></span>📳 Tremolio dello schermo</label>
     </div>
     <div class="help-mini"><h3>Come si gioca</h3><p><kbd>WASD</kbd>/frecce o trascina il dito per muoverti. <b>Spari solo quando sei fermo</b>, al nemico più vicino.
     <kbd>SPAZIO</kbd> o 🌀 crea l'<b class="echo-word">Eco</b>: ripete i tuoi ultimi passi e spara anche mentre ti muovi. Tocca i <b>forzieri</b> per aprirli!</p></div>
-    ${Cloud.enabled ? '' : '<button class="btn red sm" id="sReset">♻️ Cancella tutti i progressi</button>'}
+    ${Cloud.enabled ? (Cloud.user ? '<button class="btn sm" id="sAcc">👤 Gestisci account</button>' : '') : '<p class="small muted">Modalità offline: i progressi sono salvati solo su questo dispositivo.</p><button class="btn red sm" id="sReset">♻️ Cancella tutti i progressi</button>'}
     <p class="small"><a href="privacy.html" target="_blank">Privacy</a> · <a href="termini.html" target="_blank">Termini</a></p>
     <p class="small muted" style="margin-top:12px">ECHOES · versione ${APP_VERSION}</p>`);
   $('#sSound', mo.el).onchange = (e) => { m.sound = e.target.checked; DB.save(); refreshTop(); };
   $('#sShake', mo.el).onchange = (e) => { m.shake = e.target.checked; DB.save(); };
-  bindAccount(mo);
+  if ($('#sAcc', mo.el)) $('#sAcc', mo.el).onclick = () => { mo.close(); accountModal(); };
   if ($('#sReset', mo.el)) $('#sReset', mo.el).onclick = () => {
     const m2 = modal('<h2>♻️ Sicuro?</h2><p>Cancello tutti i tuoi progressi e ricomincio da capo?</p><div class="row center"><button class="btn red" id="y">Sì, cancella</button><button class="btn" id="n">Annulla</button></div>');
     $('#n', m2.el).onclick = m2.close; $('#y', m2.el).onclick = () => { DB.reset(); m2.close(); location.hash = '#/'; boot(); };
@@ -1036,7 +1035,8 @@ function openHub() {
     <div class="hub-grid">${tiles.map(([href, ic, name, col, sub, badge], i) => `<a class="hub-tile ${col}" href="${href}" style="--d:${i * 0.035}s"><span>${ic}</span><b>${name}</b><small>${sub}</small>${badge ? `<em class="hub-badge">${badge}</em>` : ''}</a>`).join('')}</div>
     <div class="hub-row">
       <button class="btn sm" id="hubSound">${DB.data.meta.sound ? '🔊 Audio on' : '🔇 Audio off'}</button>
-      <button class="btn sm" id="hubSet">⚙️ ${Cloud.enabled ? 'Account e impostazioni' : 'Impostazioni'}</button>
+      ${Cloud.enabled && Cloud.user ? '<button class="btn sm" id="hubAcc">👤 Account</button>' : ''}
+      <button class="btn sm" id="hubSet">⚙️ Impostazioni</button>
       ${deferredPrompt ? '<button class="btn sm yellow" id="hubInstall">📲 Installa app</button>' : ''}
     </div>
   </div>`;
@@ -1049,6 +1049,7 @@ function openHub() {
   };
   $('#hubSound', h).onclick = () => { DB.data.meta.sound = !DB.data.meta.sound; DB.save(); refreshTop(); Sfx.init(); Sfx.play('click'); $('#hubSound', h).textContent = DB.data.meta.sound ? '🔊 Audio on' : '🔇 Audio off'; };
   $('#hubSet', h).onclick = () => { closeHub(); settingsModal(); };
+  if ($('#hubAcc', h)) $('#hubAcc', h).onclick = () => { closeHub(); accountModal(); };
   const inst = $('#hubInstall', h); if (inst) inst.onclick = () => { closeHub(); $('#installBtn').click(); };
 }
 const HUB_ROUTES = new Set(['negozio', 'pet', 'pass', 'gilde', 'classifica', 'cerca']);
@@ -1105,7 +1106,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; $('#installBtn').classList.remove('hidden'); });
 $('#installBtn').onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#installBtn').classList.add('hidden'); };
-const APP_VERSION = '8';
+const APP_VERSION = '9';
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); setInterval(() => reg.update(), 30 * 60 * 1000); }).catch(() => {}));
   // quando arriva una versione nuova del gioco la pagina si ricarica da sola (mai durante una partita)
