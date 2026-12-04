@@ -15,6 +15,7 @@
 window.ECHOES_CONFIG = {
   supabaseUrl: 'https://qhydebjlhearcofrbrif.supabase.co',          // es. 'https://abcdefghijkl.supabase.co'
   supabaseAnonKey: 'sb_publishable_EWjDl1MjocVMvLZwNPe7bA_yq2x3HkH',      // es. 'eyJhbGciOi...' oppure 'sb_publishable_...'
+  emailPerHour: 30,
 
   // metodi di accesso da mostrare (attivali anche su Supabase → Authentication → Providers)
   login: {
