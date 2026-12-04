@@ -133,3 +133,17 @@ Il servizio email incluso in Supabase serve solo per le prove: **manda le email 
 4. In `config.js` aggiungi `emailPerHour: 30,`, così il contatore del gioco mostra il limite giusto.
 
 Nel gioco la finestra dell'email mostra quante email restano in quest'ora e ha il pulsante **«Non è arrivata? Invia di nuovo»**.
+
+## Email belle e accesso diretto dopo la conferma
+
+I file `email-conferma.html`, `email-password.html` ed `email-cambio.html` sono i modelli grafici delle email. Il loro pulsante porta al gioco con un codice (`token_hash`), che il gioco verifica da solo: chi clicca **entra subito**, anche se apre l'email su un altro telefono o computer.
+
+Su Supabase vai in **Authentication → Emails → Templates**. Per ogni modello qui sotto apri la scheda indicata, scrivi l'oggetto, poi nel riquadro **Body** cancella tutto e incolla l'intero contenuto del file. Infine premi **Save**.
+
+| Scheda su Supabase | Oggetto (Subject) | File da incollare |
+|---|---|---|
+| **Confirm sign up** | `⚔️ Conferma la tua email ed entra in ECHOES` | `email-conferma.html` |
+| **Reset password** | `🔑 Scegli una nuova password per ECHOES` | `email-password.html` |
+| **Change email address** | `🛡️ Completa il tuo account ECHOES` | `email-cambio.html` |
+
+In **Authentication → URL Configuration** controlla che in **Redirect URLs** ci sia `https://diegodeluigi-stack.github.io/echoes/`.

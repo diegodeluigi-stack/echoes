@@ -93,7 +93,7 @@ function emailModal(mode = 'login', link = false) {
       else if (mode === 'login') { await Cloud.emailSignIn(email, pw); mo.close(); }
       else {
         const r = await Cloud.emailSignUp(email, pw);
-        if (r.needsConfirm) { msg.innerHTML = '📬 Ti abbiamo mandato un’email: controlla anche lo <b>spam</b>, clicca il link per confermare, poi torna qui e accedi.'; showResend(); }
+        if (r.needsConfirm) { msg.innerHTML = '📬 Ti abbiamo mandato un’email: controlla anche lo <b>spam</b> e clicca il pulsante <b>«Conferma ed entra»</b>. Entrerai direttamente nel gioco.'; showResend(); }
         else { toast('Account creato!', 'ok'); mo.close(); }
       }
     } catch (e) {
@@ -315,6 +315,19 @@ async function pageClassificaOnline(filter) {
       <ol class="podium">${top.map((g, i) => `<li class="${g.is_me ? 'me' : ''}"><span class="pos">${medal(i)}</span><span class="av">${esc(g.avatar)}</span><b>${esc(g.username)}</b><span class="muted small">${g.guild_emblem ? esc(g.guild_emblem) : ''} ${g.best_stage ? '♾️' + g.best_stage : ''}</span><em>${g.total}</em></li>`).join('') || '<p class="muted">Ancora nessun giocatore in classifica.</p>'}</ol>
     </div>
   </div>`;
+}
+
+/* ---------------- arrivo dal link di un'email ---------------- */
+function showCloudNotice() {
+  const n = Cloud.notice; Cloud.notice = null; if (!n) return;
+  if (n === 'confirmed') { toast('✅ Email confermata! Benvenuto in ECHOES', 'ok'); confetti(70); }
+  else if (n === 'changed') { toast('🎉 Email confermata: il tuo account è completo! Ora puoi entrare nelle gilde e nelle classifiche.', 'ok'); confetti(70); }
+  else if (n === 'recovery') passwordRecoveryModal();
+  else if (n === 'verify_error') {
+    if (Cloud.user && !Cloud.isGuest) { toast('✅ Sei già dentro: il link era già stato usato.', 'ok'); return; }
+    toast(Cloud.noticeErr + ' Accedi con email e password, oppure chiedi una nuova email.', 'err');
+    setTimeout(() => emailModal('login'), 400);
+  }
 }
 
 /* ---------------- eventi del cloud ---------------- */

@@ -15,6 +15,8 @@ const ERR_IT = {
   'Signups not allowed for otp': 'Registrazione con telefono non attiva.',
   'Anonymous sign-ins are disabled': 'Il gioco come ospite non è attivo su questo server.',
   'Token has expired or is invalid': 'Codice sbagliato o scaduto.',
+  'Error sending confirmation email': "Il server non è riuscito a inviare l'email di conferma (problema nelle impostazioni SMTP). Riprova più tardi o accedi con Google.",
+  'Error sending recovery email': "Il server non è riuscito a inviare l'email di recupero. Riprova più tardi.",
   'Email rate limit exceeded': 'Troppe email inviate: riprova tra qualche minuto.',
   'For security purposes, you can only request this after': 'Per sicurezza aspetta qualche secondo prima di riprovare.',
   'Unsupported phone provider': "L'accesso con telefono non è configurato sul server.",
@@ -57,6 +59,34 @@ const Cloud = {
   setStatus(s) { this.status = s; this.emit('status'); },
   redirectUrl() { return location.origin + location.pathname; },
 
+  /* Link delle email (conferma, nuova password, collegamento account).
+     I modelli email puntano a  <sito>?token_hash=...&type=...  : qui il gioco verifica il codice e
+     fa entrare subito il giocatore, anche se apre il link su un altro telefono o browser. */
+  notice: null, noticeErr: '',
+  async handleEmailLink() {
+    const qp = new URLSearchParams(location.search);
+    const th = qp.get('token_hash'), tp = qp.get('type');
+    const hashErr = /^#error=|[#&]error_code=/.test(location.hash) ? new URLSearchParams(location.hash.slice(1)) : null;
+    if (hashErr) {
+      history.replaceState(null, '', location.pathname + location.search.replace(/([?&])(code|error[^=]*)=[^&]*/g, '') + '#/');
+      this.notice = 'verify_error';
+      this.noticeErr = /expired|invalid/i.test(hashErr.get('error_description') || hashErr.get('error_code') || '') ? 'Il link è scaduto o è già stato usato.' : (hashErr.get('error_description') || 'Link non valido.').replace(/\+/g, ' ');
+      return;
+    }
+    if (!th || !tp) return;
+    history.replaceState(null, '', location.pathname + (location.hash && location.hash !== '#' ? location.hash : '#/'));
+    const TYPES = { signup: 'email', email: 'email', recovery: 'recovery', email_change: 'email_change', invite: 'invite', magiclink: 'magiclink' };
+    if (!TYPES[tp]) return;
+    try {
+      const { error } = await this.sb.auth.verifyOtp({ token_hash: th, type: TYPES[tp] });
+      if (error) throw error;
+      this.notice = tp === 'recovery' ? 'recovery' : tp === 'email_change' ? 'changed' : 'confirmed';
+    } catch (e) {
+      this.notice = 'verify_error';
+      this.noticeErr = /expired|invalid/i.test((e && e.message) || '') ? 'Il link è scaduto o è già stato usato.' : errIt(e);
+    }
+  },
+
   async init() {
     const c = this.cfg();
     if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase || !window.supabase.createClient) return false;
@@ -64,6 +94,7 @@ const Cloud = {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'echoes-auth' },
     });
     this.enabled = true;
+    await this.handleEmailLink();
     let session = null;
     try { session = (await this.sb.auth.getSession()).data.session; } catch (e) { console.warn(e); }
     // pulisce ?code=... dall'indirizzo dopo l'accesso con Google
