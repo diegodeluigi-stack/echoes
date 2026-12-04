@@ -62,7 +62,7 @@ const Cloud = {
   /* Link delle email (conferma, nuova password, collegamento account).
      I modelli email puntano a  <sito>?token_hash=...&type=...  : qui il gioco verifica il codice e
      fa entrare subito il giocatore, anche se apre il link su un altro telefono o browser. */
-  notice: null, noticeErr: '',
+  notice: null, noticeErr: '', recoveryPending: false,
   async handleEmailLink() {
     const qp = new URLSearchParams(location.search);
     const th = qp.get('token_hash'), tp = qp.get('type');
@@ -81,6 +81,7 @@ const Cloud = {
       const { error } = await this.sb.auth.verifyOtp({ token_hash: th, type: TYPES[tp] });
       if (error) throw error;
       this.notice = tp === 'recovery' ? 'recovery' : tp === 'email_change' ? 'changed' : 'confirmed';
+      if (tp === 'recovery') this.recoveryPending = true;
     } catch (e) {
       this.notice = 'verify_error';
       this.noticeErr = /expired|invalid/i.test((e && e.message) || '') ? 'Il link è scaduto o è già stato usato.' : errIt(e);
@@ -109,7 +110,7 @@ const Cloud = {
         else this.emit('user');
       }
       else if (ev === 'TOKEN_REFRESHED' && s) this.user = s.user;
-      else if (ev === 'PASSWORD_RECOVERY') this.emit('recovery');
+      else if (ev === 'PASSWORD_RECOVERY') { this.recoveryPending = true; this.emit('recovery'); }
       else if (ev === 'SIGNED_OUT') { this.user = null; this.profile = null; this.setStatus('off'); this.emit('signout'); }
     });
     window.addEventListener('online', () => { if (this.user && DB.data && DB.data.meta.dirty) this.queueSave(0); });

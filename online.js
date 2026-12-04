@@ -63,7 +63,8 @@ function emailModal(mode = 'login', link = false) {
   const mo = modal(`<h2>${link ? '✉️ Crea il tuo account' : '✉️ Accesso con email'}</h2>
     ${link ? '<p class="muted">I progressi da ospite restano tuoi: arriverà un’email per confermare l’indirizzo.</p>' : `<div class="tabs center"><button class="tab ${mode === 'login' ? 'on' : ''}" data-m="login">Accedi</button><button class="tab ${mode === 'signup' ? 'on' : ''}" data-m="signup">Registrati</button></div>`}
     <label class="fld">Email<input id="em" type="email" autocomplete="email" inputmode="email" placeholder="nome@esempio.it"></label>
-    <label class="fld">Password<input id="pw" type="password" autocomplete="${mode === 'login' && !link ? 'current-password' : 'new-password'}" placeholder="almeno 8 caratteri"></label>
+    <label class="fld">Password<input id="pw" type="password" autocomplete="${mode === 'login' && !link ? 'current-password' : 'new-password'}" placeholder="${mode === 'login' && !link ? 'la tua password' : 'scegli una password'}"></label>
+    ${mode === 'signup' || link ? pwRulesHtml() : ''}
     <button class="btn yellow big full" id="go">${link ? 'Crea account' : mode === 'login' ? 'Accedi' : 'Registrati'}</button>
     ${!link && mode === 'login' ? '<button class="link-btn" id="forgot">Password dimenticata?</button>' : ''}
     <button class="link-btn hidden" id="resend">📨 Non è arrivata? Invia di nuovo l’email di conferma</button>
@@ -84,10 +85,11 @@ function emailModal(mode = 'login', link = false) {
   };
   tick = setInterval(showQuota, 1000); showQuota();
   const showResend = () => rs.classList.toggle('hidden', false);
+  if (mode === 'signup' || link) bindPwRules($('#pw', mo.el), mo.el);
   go.onclick = async () => {
     const email = $('#em', mo.el).value.trim(), pw = $('#pw', mo.el).value;
     if (!okEmail(email)) return toast('Email non valida', 'err');
-    if ((mode === 'signup' || link) && pw.length < 8) return toast('La password deve avere almeno 8 caratteri', 'err');
+    if ((mode === 'signup' || link) && !pwOk(pw)) return toast('La password deve avere almeno 8 caratteri, una lettera e un numero', 'err');
     busy(go, true);
     try {
       if (link) { await Cloud.linkEmail(email, pw); msg.innerHTML = '📬 Controlla la posta (anche lo <b>spam</b>) e clicca il link di conferma: poi il tuo account sarà completo.'; toast('Email di conferma inviata!', 'ok'); }
@@ -208,13 +210,46 @@ function bindAccount(mo) {
     };
   };
 }
+/* requisiti della password: almeno 8 caratteri, una lettera e un numero */
+const PW_RULES = [
+  ['len', 'Almeno 8 caratteri', (p) => p.length >= 8],
+  ['let', 'Almeno una lettera', (p) => /[a-zàèéìòù]/i.test(p)],
+  ['num', 'Almeno un numero', (p) => /\d/.test(p)],
+];
+const pwOk = (p) => PW_RULES.every(([, , f]) => f(p));
+const pwRulesHtml = () => `<ul class="pw-rules">${PW_RULES.map(([k, t]) => `<li data-r="${k}">${t}</li>`).join('')}</ul>`;
+function bindPwRules(input, box, extra) {
+  const upd = () => { const v = input.value; PW_RULES.forEach(([k, , f]) => { const li = $(`[data-r="${k}"]`, box); if (li) li.classList.toggle('ok', f(v)); }); extra && extra(); };
+  input.addEventListener('input', upd); upd(); return upd;
+}
 function passwordRecoveryModal() {
-  const mo = modal(`<h2>🔑 Nuova password</h2><label class="fld">Nuova password<input id="np" type="password" autocomplete="new-password" placeholder="almeno 8 caratteri"></label><button class="btn yellow full" id="ok">Salva</button>`, { closable: false });
-  $('#ok', mo.el).onclick = async (ev) => {
-    const pw = $('#np', mo.el).value; if (pw.length < 8) return toast('Almeno 8 caratteri', 'err');
-    busy(ev.target, true);
-    try { await Cloud.setPassword(pw); mo.close(); toast('Password aggiornata!', 'ok'); } catch (e) { toast(errIt(e), 'err'); busy(ev.target, false); }
+  const mo = modal(`<h2>🔑 Nuova password</h2>
+    <p class="muted">Scegli la nuova password del tuo account e scrivila due volte.</p>
+    <label class="fld">Nuova password<input id="np" type="password" autocomplete="new-password" placeholder="nuova password"></label>
+    ${pwRulesHtml()}
+    <label class="fld">Ripeti la nuova password<input id="np2" type="password" autocomplete="new-password" placeholder="scrivila di nuovo"></label>
+    <p class="pw-match small" id="pwm"></p>
+    <label class="pw-show small"><input type="checkbox" id="pws"> Mostra le password</label>
+    <button class="btn yellow big full" id="ok" disabled>Salva la nuova password</button>`, { closable: false, cls: 'auth-modal' });
+  const a = $('#np', mo.el), b2 = $('#np2', mo.el), ok = $('#ok', mo.el), pm = $('#pwm', mo.el);
+  const check = () => {
+    const same = a.value === b2.value;
+    pm.textContent = !b2.value ? '' : same ? '✓ Le due password coincidono' : '✗ Le due password non coincidono';
+    pm.className = 'pw-match small ' + (!b2.value ? '' : same ? 'ok' : 'bad');
+    ok.disabled = !(pwOk(a.value) && same);
   };
+  bindPwRules(a, mo.el, check); b2.addEventListener('input', check);
+  $('#pws', mo.el).onchange = (e) => { a.type = b2.type = e.target.checked ? 'text' : 'password'; };
+  setTimeout(() => a.focus(), 50);
+  const save = async () => {
+    if (!pwOk(a.value)) return toast('La password non rispetta i requisiti', 'err');
+    if (a.value !== b2.value) return toast('Le due password non coincidono', 'err');
+    busy(ok, true);
+    try { await Cloud.setPassword(a.value); Cloud.recoveryPending = false; mo.close(); toast('🔑 Password aggiornata! La prossima volta accedi con la nuova password.', 'ok'); confetti(40); }
+    catch (e) { toast(errIt(e), 'err'); busy(ok, false); }
+  };
+  ok.onclick = save;
+  b2.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !ok.disabled) save(); });
 }
 function updateCloudPill() {
   const el = $('#cloudPill'); if (!el) return;

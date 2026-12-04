@@ -62,7 +62,10 @@ function modal(html, { onClose, closable = true, cls = '' } = {}) {
   m.innerHTML = `<div class="modal-card pop ${cls}">${closable ? '<button class="modal-x" aria-label="Chiudi">✕</button>' : ''}${html}</div>`;
   m.classList.remove('hidden');
   const close = () => { m.classList.add('hidden'); m.innerHTML = ''; m.onkeydown = null; onClose && onClose(); };
-  if (closable) { $('.modal-x', m).onclick = close; m.onclick = (e) => { if (e.target === m) close(); }; } else m.onclick = null;
+  // si chiude cliccando lo sfondo, ma NON se il clic è iniziato dentro la finestra
+  // (es. selezionare il testo di un campo trascinando il mouse fuori)
+  m.onpointerdown = (e) => { m._downOnBg = e.target === m; };
+  if (closable) { $('.modal-x', m).onclick = close; m.onclick = (e) => { if (e.target === m && m._downOnBg) close(); m._downOnBg = false; }; } else m.onclick = null;
   paint(m);
   return { el: m, close };
 }
@@ -1069,6 +1072,8 @@ function router() {
   document.body.classList.remove('playing');
   closeModal(); clearPerkKeys(); closeHub();
   if (Cloud.enabled && !Cloud.user) { pageLogin(); refreshTop(); return; }
+  // arrivati dal link "nuova password": la finestra resta aperta finché la password non è salvata
+  if (Cloud.enabled && Cloud.recoveryPending) setTimeout(() => { if (Cloud.recoveryPending && !document.querySelector('#np')) passwordRecoveryModal(); }, 0);
   document.body.classList.remove('auth');
   if (!DB.me()) { view.innerHTML = '<div class="splash"><h1 class="title-big">ECHOES<span>Arena del Tempo</span></h1></div>'; heroCreator(true, () => router()); return; }
   const h = location.hash || '#/';
@@ -1107,7 +1112,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; $('#installBtn').classList.remove('hidden'); });
 $('#installBtn').onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#installBtn').classList.add('hidden'); };
-const APP_VERSION = '13';
+const APP_VERSION = '14';
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); setInterval(() => reg.update(), 30 * 60 * 1000); }).catch(() => {}));
   // quando arriva una versione nuova del gioco la pagina si ricarica da sola (mai durante una partita)

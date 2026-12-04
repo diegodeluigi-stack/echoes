@@ -1,5 +1,5 @@
 /* Service worker: rende ECHOES installabile e giocabile anche offline */
-const VERSION = '13';
+const VERSION = '14';
 const CACHE = 'echoes-v' + VERSION;
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './style.css?v=' + VERSION,
