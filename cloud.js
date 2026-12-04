@@ -63,6 +63,10 @@ const Cloud = {
      I modelli email puntano a  <sito>?token_hash=...&type=...  : qui il gioco verifica il codice e
      fa entrare subito il giocatore, anche se apre il link su un altro telefono o browser. */
   notice: null, noticeErr: '', recoveryPending: false,
+  setRecovery(on) {
+    this.recoveryPending = !!on;
+    try { if (on) sessionStorage.setItem('echoes-recovery', '1'); else sessionStorage.removeItem('echoes-recovery'); } catch (e) { /* niente */ }
+  },
   async handleEmailLink() {
     const qp = new URLSearchParams(location.search);
     const th = qp.get('token_hash'), tp = qp.get('type');
@@ -81,7 +85,7 @@ const Cloud = {
       const { error } = await this.sb.auth.verifyOtp({ token_hash: th, type: TYPES[tp] });
       if (error) throw error;
       this.notice = tp === 'recovery' ? 'recovery' : tp === 'email_change' ? 'changed' : 'confirmed';
-      if (tp === 'recovery') this.recoveryPending = true;
+      if (tp === 'recovery') this.setRecovery(true);
     } catch (e) {
       this.notice = 'verify_error';
       this.noticeErr = /expired|invalid/i.test((e && e.message) || '') ? 'Il link è scaduto o è già stato usato.' : errIt(e);
@@ -91,16 +95,29 @@ const Cloud = {
   async init() {
     const c = this.cfg();
     if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase || !window.supabase.createClient) return false;
+    // Recupero password: va capito PRIMA che la libreria legga l'indirizzo, altrimenti il segnale si perde.
+    // (a) link col codice ?code=... nello stesso browser: la libreria ha salvato il "verifier" con /PASSWORD_RECOVERY
+    try {
+      const v = JSON.parse(localStorage.getItem('echoes-auth-code-verifier') || 'null');
+      if (/[?&]code=/.test(location.search) && typeof v === 'string' && v.endsWith('/PASSWORD_RECOVERY')) this.setRecovery(true);
+    } catch (e) { /* niente */ }
+    // (b) link col token_hash di tipo recovery (modelli email di ECHOES)
+    if (/[?&]type=recovery\b/.test(location.search) || /[#&]type=recovery\b/.test(location.hash)) this.setRecovery(true);
+    // (c) pagina ricaricata a metà del cambio password
+    try { if (sessionStorage.getItem('echoes-recovery')) this.recoveryPending = true; } catch (e) { /* niente */ }
     this.sb = window.supabase.createClient(c.supabaseUrl, c.supabaseAnonKey, {
       auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce', storageKey: 'echoes-auth' },
     });
     this.enabled = true;
+    // ascolta SUBITO il segnale di recupero password (arriva mentre la libreria si avvia)
+    this.sb.auth.onAuthStateChange((ev) => { if (ev === 'PASSWORD_RECOVERY') { this.setRecovery(true); this.emit('recovery'); } });
     await this.handleEmailLink();
     let session = null;
     try { session = (await this.sb.auth.getSession()).data.session; } catch (e) { console.warn(e); }
     // pulisce ?code=... dall'indirizzo dopo l'accesso con Google
     if (/[?&](code|error)=/.test(location.search)) history.replaceState(null, '', location.pathname + location.hash);
     if (session) await this.onSignedIn(session.user);
+    else if (this.recoveryPending) this.setRecovery(false);   // link non valido: niente sessione, niente cambio password
     // NB: niente chiamate al database direttamente dentro questo callback (consiglio di Supabase): si rimanda con setTimeout
     this.sb.auth.onAuthStateChange((ev, s) => {
       if (ev === 'SIGNED_IN' && s && (!this.user || this.user.id !== s.user.id)) setTimeout(() => this.onSignedIn(s.user).then(() => this.emit('signin')), 0);
@@ -110,8 +127,7 @@ const Cloud = {
         else this.emit('user');
       }
       else if (ev === 'TOKEN_REFRESHED' && s) this.user = s.user;
-      else if (ev === 'PASSWORD_RECOVERY') { this.recoveryPending = true; this.emit('recovery'); }
-      else if (ev === 'SIGNED_OUT') { this.user = null; this.profile = null; this.setStatus('off'); this.emit('signout'); }
+      else if (ev === 'SIGNED_OUT') { this.setRecovery(false); this.user = null; this.profile = null; this.setStatus('off'); this.emit('signout'); }
     });
     window.addEventListener('online', () => { if (this.user && DB.data && DB.data.meta.dirty) this.queueSave(0); });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.flush(); });

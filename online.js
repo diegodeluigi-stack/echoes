@@ -245,7 +245,7 @@ function passwordRecoveryModal() {
     if (!pwOk(a.value)) return toast('La password non rispetta i requisiti', 'err');
     if (a.value !== b2.value) return toast('Le due password non coincidono', 'err');
     busy(ok, true);
-    try { await Cloud.setPassword(a.value); Cloud.recoveryPending = false; mo.close(); toast('🔑 Password aggiornata! La prossima volta accedi con la nuova password.', 'ok'); confetti(40); }
+    try { await Cloud.setPassword(a.value); Cloud.setRecovery(false); mo.close(); toast('🔑 Password aggiornata! La prossima volta accedi con la nuova password.', 'ok'); confetti(40); }
     catch (e) { toast(errIt(e), 'err'); busy(ok, false); }
   };
   ok.onclick = save;
@@ -374,7 +374,7 @@ function bindCloudEvents() {
     if (ev === 'signin') { closeModal(); document.body.classList.remove('auth'); refreshTop(); router(); }
     if (ev === 'signout') { DB.memoryOnly(); refreshTop(); router(); }
     if (ev === 'reloaded') { toast('🔄 Progressi aggiornati da un altro dispositivo'); refreshTop(); if (!game) router(); }
-    if (ev === 'recovery') passwordRecoveryModal();
+    if (ev === 'recovery' && Cloud.user && !document.querySelector('#np')) passwordRecoveryModal();
     if (ev === 'upgraded') { toast('🎉 Account creato! Ora puoi entrare nelle gilde e nelle classifiche.', 'ok'); confetti(60); refreshTop(); if (!game) router(); }
     if (ev === 'user') { refreshTop(); updateCloudPill(); }
   });
