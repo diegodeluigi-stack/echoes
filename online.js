@@ -53,6 +53,12 @@ function pageLogin() {
   requestAnimationFrame(loop);
 }
 
+function fmtWait(sec) { return sec >= 120 ? Math.ceil(sec / 60) + ' min' : sec + ' s'; }
+function mailErr(e) {
+  if (e && e.wait) return `Per sicurezza aspetta ${fmtWait(e.wait)} prima di chiedere un'altra email.`;
+  if (e && (e.resetIn || /rate limit/i.test(e.message || ''))) return `Email esaurite per ora: riprova tra ${fmtWait(e.resetIn || 3600)}.`;
+  return errIt(e);
+}
 function emailModal(mode = 'login', link = false) {
   const mo = modal(`<h2>${link ? '✉️ Crea il tuo account' : '✉️ Accesso con email'}</h2>
     ${link ? '<p class="muted">I progressi da ospite restano tuoi: arriverà un’email per confermare l’indirizzo.</p>' : `<div class="tabs center"><button class="tab ${mode === 'login' ? 'on' : ''}" data-m="login">Accedi</button><button class="tab ${mode === 'signup' ? 'on' : ''}" data-m="signup">Registrati</button></div>`}
@@ -60,25 +66,55 @@ function emailModal(mode = 'login', link = false) {
     <label class="fld">Password<input id="pw" type="password" autocomplete="${mode === 'login' && !link ? 'current-password' : 'new-password'}" placeholder="almeno 8 caratteri"></label>
     <button class="btn yellow big full" id="go">${link ? 'Crea account' : mode === 'login' ? 'Accedi' : 'Registrati'}</button>
     ${!link && mode === 'login' ? '<button class="link-btn" id="forgot">Password dimenticata?</button>' : ''}
-    <p class="small muted" id="msg"></p>`, { cls: 'auth-modal' });
+    <button class="link-btn hidden" id="resend">📨 Non è arrivata? Invia di nuovo l’email di conferma</button>
+    <p class="small muted" id="msg"></p>
+    <p class="mail-quota" id="quota"></p>`, { cls: 'auth-modal' });
   $$('[data-m]', mo.el).forEach(t => t.onclick = () => { mo.close(); emailModal(t.dataset.m); });
-  const go = $('#go', mo.el), msg = $('#msg', mo.el);
+  const go = $('#go', mo.el), msg = $('#msg', mo.el), rs = $('#resend', mo.el), qEl = $('#quota', mo.el);
+  let tick = 0;
+  const showQuota = () => {
+    if (!document.body.contains(qEl)) { clearInterval(tick); return; }
+    const q = Cloud.mailQuota();
+    qEl.className = 'mail-quota ' + (q.left ? (q.left === 1 ? 'low' : 'ok') : 'out');
+    qEl.innerHTML = q.left
+      ? `✉️ Email disponibili: <b>${q.left}</b> su ${q.limit} quest’ora${q.wait ? ` · prossima tra ${fmtWait(q.wait)}` : ''}`
+      : `⛔ Email esaurite: si ricaricano tra <b>${fmtWait(q.resetIn)}</b>`;
+    qEl.title = 'Servono per la conferma della registrazione e il recupero della password. Accedere con email e password non ne consuma.';
+  };
+  tick = setInterval(showQuota, 1000); showQuota();
+  const showResend = () => rs.classList.toggle('hidden', false);
   go.onclick = async () => {
     const email = $('#em', mo.el).value.trim(), pw = $('#pw', mo.el).value;
     if (!okEmail(email)) return toast('Email non valida', 'err');
     if ((mode === 'signup' || link) && pw.length < 8) return toast('La password deve avere almeno 8 caratteri', 'err');
     busy(go, true);
     try {
-      if (link) { await Cloud.linkEmail(email, pw); msg.innerHTML = '📬 Controlla la posta e clicca il link di conferma: poi il tuo account sarà completo.'; toast('Email di conferma inviata!', 'ok'); }
+      if (link) { await Cloud.linkEmail(email, pw); msg.innerHTML = '📬 Controlla la posta (anche lo <b>spam</b>) e clicca il link di conferma: poi il tuo account sarà completo.'; toast('Email di conferma inviata!', 'ok'); }
       else if (mode === 'login') { await Cloud.emailSignIn(email, pw); mo.close(); }
-      else { const r = await Cloud.emailSignUp(email, pw); if (r.needsConfirm) msg.innerHTML = '📬 Ti abbiamo mandato un’email: clicca il link per confermare, poi torna qui e accedi.'; else mo.close(); }
-    } catch (e) { toast(errIt(e), 'err'); }
-    busy(go, false);
+      else {
+        const r = await Cloud.emailSignUp(email, pw);
+        if (r.needsConfirm) { msg.innerHTML = '📬 Ti abbiamo mandato un’email: controlla anche lo <b>spam</b>, clicca il link per confermare, poi torna qui e accedi.'; showResend(); }
+        else { toast('Account creato!', 'ok'); mo.close(); }
+      }
+    } catch (e) {
+      if (/not confirmed/i.test((e && e.message) || '')) showResend();
+      toast(mailErr(e), 'err');
+    }
+    busy(go, false); showQuota();
+  };
+  rs.onclick = async () => {
+    const email = $('#em', mo.el).value.trim(); if (!okEmail(email)) return toast('Scrivi prima la tua email', 'err');
+    busy(rs, true);
+    try { await Cloud.resendConfirm(email); msg.innerHTML = '📬 Email di conferma inviata di nuovo: controlla anche lo spam.'; toast('Email inviata!', 'ok'); }
+    catch (e) { toast(mailErr(e), 'err'); }
+    busy(rs, false); showQuota();
   };
   const fg = $('#forgot', mo.el);
   if (fg) fg.onclick = async () => {
     const email = $('#em', mo.el).value.trim(); if (!okEmail(email)) return toast('Scrivi prima la tua email', 'err');
-    try { await Cloud.resetPassword(email); msg.innerHTML = '📬 Se l’email è registrata riceverai un link per scegliere una nuova password.'; } catch (e) { toast(errIt(e), 'err'); }
+    try { await Cloud.resetPassword(email); msg.innerHTML = '📬 Se l’email è registrata riceverai un link per scegliere una nuova password (controlla anche lo spam).'; }
+    catch (e) { toast(mailErr(e), 'err'); }
+    showQuota();
   };
 }
 

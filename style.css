@@ -900,3 +900,9 @@ body.auth .tabbar, body.auth .top-actions, body.auth .topbar .nav { display: non
 #cloudPill[data-status="saving"]::after { background: #ffd84d; animation: pulseDot 1s infinite; }
 #cloudPill[data-status="offline"]::after, #cloudPill[data-status="error"]::after { background: #ff4d6d; }
 #cloudPill[data-status="guest"]::after { background: #c9c2d6; }
+
+/* v10 · contatore email */
+.mail-quota { margin: 10px 0 0; padding: 7px 10px; border-radius: 10px; font-size: .85rem; font-weight: 700; text-align: center; border: 2px solid currentColor; }
+.mail-quota.ok { color: #13916f; background: #e9fbf3; }
+.mail-quota.low { color: #c46a00; background: #fff4e0; }
+.mail-quota.out { color: #d0344f; background: #ffecef; }

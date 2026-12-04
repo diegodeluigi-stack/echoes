@@ -1106,7 +1106,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; $('#installBtn').classList.remove('hidden'); });
 $('#installBtn').onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#installBtn').classList.add('hidden'); };
-const APP_VERSION = '9';
+const APP_VERSION = '10';
 if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); setInterval(() => reg.update(), 30 * 60 * 1000); }).catch(() => {}));
   // quando arriva una versione nuova del gioco la pagina si ricarica da sola (mai durante una partita)

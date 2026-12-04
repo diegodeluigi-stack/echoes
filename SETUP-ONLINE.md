@@ -119,3 +119,17 @@ Servono per pubblicare il gioco e per l'accesso con Google.
 | Dopo Google torna alla schermata di accesso | Controlla Site URL e Redirect URLs (punto 4). |
 | Le email non arrivano | Guarda nello spam, poi configura un SMTP (punto 6). |
 | "Il collegamento dell'account non è attivo" | Attiva *Allow manual linking* (punto 5c). |
+
+## Le email di conferma non arrivano?
+
+Il servizio email incluso in Supabase serve solo per le prove: **manda le email solo agli indirizzi del tuo team Supabase** e al massimo **2 all'ora** per tutto il progetto. Ci sono due soluzioni:
+
+**A · La più veloce: togli la conferma dell'email.** Vai su Supabase → **Authentication → Sign In / Providers → Email** e spegni **Confirm email**, poi salva. Chi si registra entra subito, senza email. Il recupero della password però continua a usare le email.
+
+**B · La più completa: usa un servizio SMTP gratuito (per esempio Brevo, 300 email al giorno).**
+1. Crea un account su brevo.com, poi vai su **SMTP & API → SMTP** e genera una chiave SMTP.
+2. Su Supabase apri **Authentication → Emails → SMTP Settings** e attiva **Custom SMTP**. Compila così: Host `smtp-relay.brevo.com`, Port `587`, Username = il login SMTP di Brevo, Password = la chiave SMTP, Sender email = un indirizzo che hai verificato su Brevo.
+3. Su **Authentication → Rate Limits** alza il limite delle email, per esempio a 30 all'ora.
+4. In `config.js` aggiungi `emailPerHour: 30,`, così il contatore del gioco mostra il limite giusto.
+
+Nel gioco la finestra dell'email mostra quante email restano in quest'ora e ha il pulsante **«Non è arrivata? Invia di nuovo»**.

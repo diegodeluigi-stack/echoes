@@ -92,17 +92,55 @@ const Cloud = {
   async google() { const { error } = await this.sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: this.redirectUrl(), queryParams: { prompt: 'select_account' } } }); if (error) throw error; },
   async emailSignIn(email, password) { const { error } = await this.sb.auth.signInWithPassword({ email, password }); if (error) throw error; },
   async emailSignUp(email, password) {
-    const { data, error } = await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: this.redirectUrl() } });
-    if (error) throw error;
+    const { data } = await this._mail(() => this.sb.auth.signUp({ email, password, options: { emailRedirectTo: this.redirectUrl() } }), (d) => !d.session);
     return { needsConfirm: !data.session };
   },
-  async resetPassword(email) { const { error } = await this.sb.auth.resetPasswordForEmail(email, { redirectTo: this.redirectUrl() }); if (error) throw error; },
+  async resendConfirm(email) { await this._mail(() => this.sb.auth.resend({ type: 'signup', email, options: { emailRedirectTo: this.redirectUrl() } })); },
+  async resetPassword(email) { await this._mail(() => this.sb.auth.resetPasswordForEmail(email, { redirectTo: this.redirectUrl() })); },
   async setPassword(password) { const { error } = await this.sb.auth.updateUser({ password }); if (error) throw error; },
   async phoneSend(phone) { const { error } = await this.sb.auth.signInWithOtp({ phone }); if (error) throw error; },
   async phoneVerify(phone, token) { const { error } = await this.sb.auth.verifyOtp({ phone, token, type: 'sms' }); if (error) throw error; },
 
   /* ---------- da ospite ad account vero (stesso utente, progressi conservati) ---------- */
-  async linkEmail(email, password) { const { error } = await this.sb.auth.updateUser({ email, password }, { emailRedirectTo: this.redirectUrl() }); if (error) throw error; },
+  async linkEmail(email, password) { await this._mail(() => this.sb.auth.updateUser({ email, password }, { emailRedirectTo: this.redirectUrl() })); },
+
+  /* ---------- contatore delle email (Supabase ne permette poche all'ora) ----------
+     Il limite vero e' del server e vale per tutto il progetto: qui lo stimiamo per questo dispositivo
+     e, se il server risponde "rate limit", segniamo il contatore come esaurito.
+     Il limite si cambia in config.js con  emailPerHour: 30  (dopo aver collegato un SMTP tuo). */
+  MAIL_KEY: 'echoes-mail-log',
+  mailLimit() { const n = Number((window.ECHOES_CONFIG || {}).emailPerHour); return n > 0 ? n : 2; },
+  _mailLog() {
+    const now = Date.now(); let a = [];
+    try { a = JSON.parse(localStorage.getItem(this.MAIL_KEY) || '[]'); } catch (e) { a = []; }
+    return (Array.isArray(a) ? a : []).filter(t => typeof t === 'number' && now - t < 3600e3 && t <= now + 1000);
+  },
+  _mailSave(a) { try { localStorage.setItem(this.MAIL_KEY, JSON.stringify(a.slice(-50))); } catch (e) { /* pieno */ } },
+  mailQuota() {
+    const a = this._mailLog().sort((x, y) => x - y), lim = this.mailLimit(), left = Math.max(0, lim - a.length);
+    const wait = this._cool && this._cool > Date.now() ? Math.ceil((this._cool - Date.now()) / 1000) : 0;
+    const resetIn = left > 0 ? 0 : Math.max(1, Math.ceil((a[a.length - lim] + 3600e3 - Date.now()) / 1000));
+    return { left, limit: lim, resetIn, wait };
+  },
+  async _mail(fn, sent = () => true) {
+    const qq = this.mailQuota();
+    if (qq.wait) { const e = new Error('cooldown'); e.wait = qq.wait; throw e; }
+    if (!qq.left) { const e = new Error('Email rate limit exceeded'); e.resetIn = qq.resetIn; throw e; }
+    const { data, error } = await fn();
+    if (error) {
+      const m = String(error.message || '');
+      const sec = m.match(/after (\d+) seconds?/);
+      if (sec) { this._cool = Date.now() + Number(sec[1]) * 1000; error.wait = Number(sec[1]); }
+      else if (/rate limit/i.test(m) || error.status === 429) {
+        const now = Date.now(), a = this._mailLog();
+        while (a.length < this.mailLimit()) a.push(now);
+        this._mailSave(a); error.resetIn = this.mailQuota().resetIn;
+      }
+      throw error;
+    }
+    if (sent(data || {})) { const a = this._mailLog(); a.push(Date.now()); this._mailSave(a); this._cool = Date.now() + 60e3; }
+    return { data: data || {} };
+  },
   async linkGoogle() { const { error } = await this.sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: this.redirectUrl(), queryParams: { prompt: 'select_account' } } }); if (error) throw error; },
   async linkPhoneSend(phone) { const { error } = await this.sb.auth.updateUser({ phone }); if (error) throw error; },
   async linkPhoneVerify(phone, token) {
