@@ -78,7 +78,7 @@ function emailModal(mode = 'login', link = false) {
     qEl.className = 'mail-quota ' + (q.left ? (q.left === 1 ? 'low' : 'ok') : 'out');
     qEl.innerHTML = q.left
       ? `✉️ Email disponibili: <b>${q.left}</b> su ${q.limit} quest’ora${q.wait ? ` · prossima tra ${fmtWait(q.wait)}` : ''}`
-      : `⛔ Email esaurite: si ricaricano tra <b>${fmtWait(q.resetIn)}</b>`;
+      : `⏳ Forse le email sono finite (si ricaricano tra <b>${fmtWait(q.resetIn)}</b>): puoi comunque riprovare.`;
     qEl.title = 'Servono per la conferma della registrazione e il recupero della password. Accedere con email e password non ne consuma.';
   };
   tick = setInterval(showQuota, 1000); showQuota();

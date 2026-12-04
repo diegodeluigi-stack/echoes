@@ -156,7 +156,7 @@ const Cloud = {
   async _mail(fn, sent = () => true) {
     const qq = this.mailQuota();
     if (qq.wait) { const e = new Error('cooldown'); e.wait = qq.wait; throw e; }
-    if (!qq.left) { const e = new Error('Email rate limit exceeded'); e.resetIn = qq.resetIn; throw e; }
+    // il contatore è solo una stima: si prova SEMPRE col server, che è l'unico a sapere il limite vero
     const { data, error } = await fn();
     if (error) {
       const m = String(error.message || '');
@@ -169,7 +169,11 @@ const Cloud = {
       }
       throw error;
     }
-    if (sent(data || {})) { const a = this._mailLog(); a.push(Date.now()); this._mailSave(a); this._cool = Date.now() + 60e3; }
+    if (sent(data || {})) {
+      // se il contatore diceva "esaurite" ma il server ha accettato, il limite era più alto: si riparte da qui
+      const a = qq.left ? this._mailLog() : [];
+      a.push(Date.now()); this._mailSave(a); this._cool = Date.now() + 60e3;
+    }
     return { data: data || {} };
   },
   async linkGoogle() { const { error } = await this.sb.auth.linkIdentity({ provider: 'google', options: { redirectTo: this.redirectUrl(), queryParams: { prompt: 'select_account' } } }); if (error) throw error; },
