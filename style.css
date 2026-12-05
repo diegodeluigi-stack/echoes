@@ -921,3 +921,9 @@ body.auth .tabbar, body.auth .top-actions, body.auth .topbar .nav { display: non
 .lang-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 12px; font-weight: 800; }
 .lang-row span { width: 100%; text-align: center; }
 .share-btn { margin-top: 10px; }
+/* tutorial prima missione */
+.tut { position: absolute; left: 50%; bottom: 132px; transform: translateX(-50%); z-index: 6; max-width: min(90vw, 560px); padding: 12px 20px; border: 3px solid #2b2140; border-radius: 18px;
+  background: #fffaf2; color: #2b2140; font: 700 1.15rem/1.35 Fredoka, system-ui, sans-serif; text-align: center; box-shadow: 0 6px 0 #2b2140; pointer-events: none; }
+.tut.pop { animation: tutPop .45s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes tutPop { from { transform: translateX(-50%) scale(.6); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }
+@media (max-width: 600px) { .tut { font-size: 1rem; bottom: 150px; max-width: 70vw; padding: 9px 14px; } }

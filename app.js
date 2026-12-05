@@ -367,6 +367,27 @@ function pagePartita(id) {
   });
   echoBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); game.triggerEcho(); });
   E('pauseBtn').onclick = pauseMenu;
+  if (m.id === 1 && !DB.data.meta.tutDone) startTutorial(game);
+}
+
+/* Tutorial della prima missione: un consiglio alla volta, avanza quando il giocatore lo fa davvero */
+function startTutorial(g) {
+  const touch = matchMedia('(pointer: coarse)').matches;
+  const box = document.createElement('div'); box.className = 'tut'; document.querySelector('.game-wrap').appendChild(box);
+  const steps = [
+    { t: touch ? '👆 Trascina il dito per muoverti' : '⌨️ Muoviti con WASD o le frecce', done: () => g.p.moving },
+    { t: '🎯 Fermati per sparare! Spari da solo al nemico più vicino', done: () => g.totalKills >= 2 },
+    { t: touch ? '🌀 Tocca il pulsante 🌀 per creare la tua Eco' : '🌀 Premi SPAZIO per creare la tua Eco', done: () => g.echoUses > 0 },
+    { t: '✨ La tua Eco ripete i tuoi passi e spara per te. Sconfiggi tutti i nemici!', done: (k) => k > 22 },
+  ];
+  let i = -1, k = 0;
+  const show = () => { i++; k = 0; if (i >= steps.length) { box.remove(); DB.data.meta.tutDone = true; DB.save(); return false; } box.textContent = steps[i].t; box.classList.remove('pop'); void box.offsetWidth; box.classList.add('pop'); return true; };
+  show();
+  const iv = setInterval(() => {
+    if (game !== g || g.dead || !document.body.contains(box)) { clearInterval(iv); box.remove(); return; }
+    if (g.state !== 'playing') return;
+    k++; if (steps[i].done(k) && k > 4 && !show()) clearInterval(iv);
+  }, 200);
 }
 
 function endMatch(m, p, res) {
@@ -461,7 +482,7 @@ function heroCreator(first, onDone) {
   let tipo = 'guerriero', colore = CLASSI.guerriero.colore, avatar = AVATAR[0];
   const mo = modal(`
     <h2>${first ? '👋 Benvenuto in ECHOES!' : '✨ Crea un nuovo eroe'}</h2>
-    ${first ? `<label class="fld">Il tuo nome da giocatore${Cloud.enabled ? ' <small class="muted">(visibile a tutti: 3-20 lettere, numeri, _ . -)</small>' : ''}<input id="uname" maxlength="20" placeholder="es. SuperGiulia" autocomplete="off" value="${esc(Cloud.profile ? Cloud.profile.username : '')}"></label>
+    ${first ? `<label class="fld">Il tuo nome da giocatore${Cloud.enabled ? ' <small class="muted">(visibile a tutti: 3-20 lettere, numeri, _ . -)</small>' : ''}<input id="uname" maxlength="20" placeholder="es. SuperGiulia" autocomplete="off" value="${esc(Cloud.profile ? Cloud.profile.username : ((window.ECHOES_CONFIG || {}).portal ? (window.LANG === 'en' ? 'Player' : 'Giocatore') + Math.floor(1000 + Math.random() * 9000) : ''))}"></label>
       <div class="fld">Avatar<div class="avatars">${AVATAR.map((a, i) => `<button class="av ${i ? '' : 'sel'}" data-av="${a}">${a}</button>`).join('')}</div></div>` : ''}
     <div class="fld">Classe<div class="classes">${Object.entries(CLASSI).map(([k, c]) => `
       <button class="cls ${k === tipo ? 'sel' : ''}" data-cls="${k}">${cv('class', k, 76, true, `data-col="${c.colore}"`)}<b>${c.icona} ${c.nome}</b><small>${c.desc}</small>
@@ -498,8 +519,10 @@ function heroCreator(first, onDone) {
     DB.data.meta.activeChar = p.id; DB.save();
     mo.close(); Sfx.play('level'); refreshTop();
     toast(first ? `Benvenuto, <b>${esc(DB.me().username)}</b>! Ti abbiamo regalato equipaggiamento e ${coin(300, 'sm')}` : `${esc(p.nome)} è pronto!`, 'ok');
+    if (first && (window.ECHOES_CONFIG || {}).quickStart) { location.hash = '#/partita/1'; if (location.hash === '#/partita/1') router(); return; }
     onDone ? onDone() : router();
   };
+  if (first && (window.ECHOES_CONFIG || {}).quickStart) setTimeout(() => $('#createHero', mo.el).click(), 0);
 }
 
 function pagePersonaggio(id, tab = 'inv') {
@@ -1132,7 +1155,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && gam
 let deferredPrompt = null;
 window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); if ((window.ECHOES_CONFIG || {}).portal) return; deferredPrompt = e; $('#installBtn').classList.remove('hidden'); });
 $('#installBtn').onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#installBtn').classList.add('hidden'); };
-const APP_VERSION = '17';
+const APP_VERSION = '18';
 // Versione per i portali di giochi (CrazyGames, Poki, ...): config.js con  portal: true
 // → niente login (i portali non lo permettono), salvataggio sul dispositivo, niente installazione come app.
 const PORTAL = !!(window.ECHOES_CONFIG || {}).portal;
@@ -1148,4 +1171,5 @@ if (!PORTAL && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   });
 }
 
-boot();
+// versione per i portali: aspetta che il kit del portale sia pronto (es. salvataggi CrazyGames)
+(window.ECHOES_READY || Promise.resolve()).then(boot, boot);

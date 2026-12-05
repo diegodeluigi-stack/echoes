@@ -12,7 +12,8 @@
   let saved = null;
   try { if (qs === 'it' || qs === 'en') localStorage.setItem('echoes-lang', qs); saved = localStorage.getItem('echoes-lang'); } catch (e) { /* niente */ }
   const browser = ((navigator.languages && navigator.languages[0]) || navigator.language || 'it').toLowerCase();
-  const LANG = saved === 'it' || saved === 'en' ? saved : (browser.startsWith('it') ? 'it' : 'en');
+  const def = (window.ECHOES_CONFIG || {}).defaultLang;
+  const LANG = saved === 'it' || saved === 'en' ? saved : (def === 'it' || def === 'en') ? def : (browser.startsWith('it') ? 'it' : 'en');
   window.LANG = LANG;
   window.setLang = (l) => { try { localStorage.setItem('echoes-lang', l); } catch (e) { /* niente */ } location.reload(); };
   window.T = (s) => s;
@@ -75,6 +76,10 @@
     '▶ Riprendi': '▶ Resume', 'Pausa (P)': 'Pause (P)', 'pausa': 'pause', 'muoviti ·': 'move ·', 'muoviti': 'move', 'fermo': 'still', '= spari ·': '= you shoot ·', 'Crea Eco': 'Create Echo',
     'Trascina per muoverti · lascia per sparare · 🌀 Eco': 'Drag to move · let go to shoot · 🌀 Echo', '🎯 Fermo: spari': '🎯 Still: shooting', '🏃 In movimento': '🏃 Moving',
     'Scegli un potenziamento': 'Pick an upgrade', '🎲 Cambia carte ·': '🎲 Reroll cards ·', '(tasti {n} · {n} · {n})': '(keys {n} · {n} · {n})', 'Bottino': 'Loot', '🎁 Bottino dai forzieri': '🎁 Loot from chests',
+    '👆 Trascina il dito per muoverti': '👆 Drag your finger to move', '⌨️ Muoviti con WASD o le frecce': '⌨️ Move with WASD or the arrow keys',
+    '🎯 Fermati per sparare! Spari da solo al nemico più vicino': '🎯 Stop to shoot! You fire automatically at the nearest enemy',
+    '🌀 Tocca il pulsante 🌀 per creare la tua Eco': '🌀 Tap the 🌀 button to create your Echo', '🌀 Premi SPAZIO per creare la tua Eco': '🌀 Press SPACE to create your Echo',
+    '✨ La tua Eco ripete i tuoi passi e spara per te. Sconfiggi tutti i nemici!': '✨ Your Echo replays your steps and shoots for you. Defeat all the enemies!',
     '🏅 Nuovo record!': '🏅 New record!', '📤 Sfida un amico': '📤 Challenge a friend', '📋 Copiato! Incollalo in chat o sui social': '📋 Copied! Paste it in a chat or on social media', '🏅 Record:': '🏅 Record:', 'primo record!': 'first record!', 'record precedente: {n}': 'previous record: {n}', 'record precedente:': 'previous record:',
     '⬆️ {s} sale al livello': '⬆️ {s} reaches level', '{s} sale al livello': '{s} reaches level', 'sale al livello': 'reaches level', '! +{n} punti abilità': '! +{n} skill points',
     'Livello {n}!': 'Level {n}!', 'Evviva! 🎉': 'Hooray! 🎉', '⭐ Pass +{n} XP': '⭐ Pass +{n} XP', 'Punteggio non inviato:': 'Score not sent:',
