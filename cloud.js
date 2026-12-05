@@ -94,6 +94,7 @@ const Cloud = {
 
   async init() {
     const c = this.cfg();
+    if (c.portal) return false;   // versione per i portali: gioco sul dispositivo, senza account
     if (!c.supabaseUrl || !c.supabaseAnonKey || !window.supabase || !window.supabase.createClient) return false;
     // Recupero password: va capito PRIMA che la libreria legga l'indirizzo, altrimenti il segnale si perde.
     // (a) link col codice ?code=... nello stesso browser: la libreria ha salvato il "verifier" con /PASSWORD_RECOVERY

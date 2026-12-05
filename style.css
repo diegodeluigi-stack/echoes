@@ -916,3 +916,8 @@ body.auth .tabbar, body.auth .top-actions, body.auth .topbar .nav { display: non
 .pw-match { min-height: 1.2em; margin: -8px 0 6px; text-align: left; font-weight: 700; }
 .pw-match.ok { color: #13916f; } .pw-match.bad { color: #d0344f; }
 .pw-show { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; cursor: pointer; font-weight: 700; color: #6b5f80; }
+
+/* v17 · lingua */
+.lang-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin: 4px 0 12px; font-weight: 800; }
+.lang-row span { width: 100%; text-align: center; }
+.share-btn { margin-top: 10px; }

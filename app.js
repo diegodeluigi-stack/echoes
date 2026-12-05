@@ -412,11 +412,27 @@ function endMatch(m, p, res) {
         ${lv ? `<a class="btn mint" href="#/personaggio/${p.id}">Usa i punti</a>` : ''}
         <a class="btn" href="#/gioca">🗺️ Missioni</a>
       </div>
+      ${(window.ECHOES_CONFIG || {}).portal ? '' : '<button class="btn sm share-btn" id="share">📤 Sfida un amico</button>'}
     </div>`, { closable: false });
+  if ($('#share', mo.el)) $('#share', mo.el).onclick = () => shareScore(endless ? { stage: res.stage } : { mission: m.nome, punti: res.punteggio, stelle: res.stelle });
   $$('[data-count]', mo.el).forEach(el => countUp(el, +el.dataset.count));
   if (win || (endless && res.stage > oldBest)) confetti(70);
   if (lv || petLv) setTimeout(() => Sfx.play('level'), 900);
   $('#again', mo.el).onclick = () => { closeModal(); router(); };
+}
+
+/* Condividi il risultato: menu "Condividi" del telefono, altrimenti copia il testo con il link */
+async function shareScore(r) {
+  const url = location.origin + location.pathname;
+  const en = window.LANG === 'en', T2 = window.T || (x => x);
+  const text = r.stage
+    ? (en ? `I reached stage ${r.stage} in ECHOES Endless mode! ♾️ Can you beat me?` : `Ho raggiunto lo stage ${r.stage} nella modalità Infinita di ECHOES! ♾️ Riesci a battermi?`)
+    : (en ? `I scored ${r.punti} points ${'⭐'.repeat(r.stelle)} in "${T2(r.mission)}" on ECHOES! Can you beat me?` : `Ho fatto ${r.punti} punti ${'⭐'.repeat(r.stelle)} in "${r.mission}" su ECHOES! Riesci a battermi?`);
+  try {
+    if (navigator.share) { await navigator.share({ title: 'ECHOES', text, url }); return; }
+  } catch (e) { if (e && e.name === 'AbortError') return; }
+  try { await navigator.clipboard.writeText(text + ' ' + url); toast('📋 Copiato! Incollalo in chat o sui social', 'ok'); }
+  catch (e) { toast(text + ' ' + url); }
 }
 
 /* ---------- Eroi ---------- */
@@ -460,7 +476,7 @@ function heroCreator(first, onDone) {
   if (Cloud.profile) { avatar = Cloud.profile.avatar; $$('.av', mo.el).forEach(x => x.classList.toggle('sel', x.dataset.av === avatar)); }
   $('#createHero', mo.el).onclick = async (ev) => {
     Sfx.init();
-    const hname = $('#hname', mo.el).value.trim() || ({ guerriero: 'Brontolo', mago: 'Zuccherino', arciere: 'Saetta', ninja: 'Ombretta', paladino: 'Sir Biscotto', alchimista: 'Bollicina' })[tipo];
+    const hname = $('#hname', mo.el).value.trim() || (window.LANG === 'en' ? { guerriero: 'Grumbles', mago: 'Sugarplum', arciere: 'Bolt', ninja: 'Shadow', paladino: 'Sir Cookie', alchimista: 'Bubbles' } : { guerriero: 'Brontolo', mago: 'Zuccherino', arciere: 'Saetta', ninja: 'Ombretta', paladino: 'Sir Biscotto', alchimista: 'Bollicina' })[tipo];
     if (first) {
       const u = $('#uname', mo.el).value.trim();
       if (u.length < 3) { toast('Il nome deve avere almeno 3 caratteri', 'err'); return; }
@@ -988,13 +1004,17 @@ function settingsModal() {
       <label class="switch"><input type="checkbox" id="sSound" ${m.sound ? 'checked' : ''}><span></span>🔊 Suoni ed effetti</label>
       <label class="switch"><input type="checkbox" id="sShake" ${m.shake !== false ? 'checked' : ''}><span></span>📳 Tremolio dello schermo</label>
     </div>
+    <div class="lang-row" data-noi18n><span>🌐 Lingua · Language</span>
+      <button class="btn sm ${window.LANG === 'it' ? 'yellow' : ''}" id="lgIt">🇮🇹 Italiano</button><button class="btn sm ${window.LANG === 'en' ? 'yellow' : ''}" id="lgEn">🇬🇧 English</button></div>
     <div class="help-mini"><h3>Come si gioca</h3><p><kbd>WASD</kbd>/frecce o trascina il dito per muoverti. <b>Spari solo quando sei fermo</b>, al nemico più vicino.
     <kbd>SPAZIO</kbd> o 🌀 crea l'<b class="echo-word">Eco</b>: ripete i tuoi ultimi passi e spara anche mentre ti muovi. Tocca i <b>forzieri</b> per aprirli!</p></div>
     ${Cloud.enabled ? (Cloud.user ? '<button class="btn sm" id="sAcc">👤 Gestisci account</button>' : '') : '<p class="small muted">Modalità offline: i progressi sono salvati solo su questo dispositivo.</p><button class="btn red sm" id="sReset">♻️ Cancella tutti i progressi</button>'}
-    <p class="small"><a href="privacy.html" target="_blank">Privacy</a> · <a href="termini.html" target="_blank">Termini</a></p>
+    ${(window.ECHOES_CONFIG || {}).portal ? '' : '<p class="small"><a href="privacy.html" target="_blank">Privacy</a> · <a href="termini.html" target="_blank">Termini</a></p>'}
     <p class="small muted" style="margin-top:12px">ECHOES · versione ${APP_VERSION}</p>`);
   $('#sSound', mo.el).onchange = (e) => { m.sound = e.target.checked; DB.save(); refreshTop(); };
   $('#sShake', mo.el).onchange = (e) => { m.shake = e.target.checked; DB.save(); };
+  $('#lgIt', mo.el).onclick = () => window.LANG !== 'it' && window.setLang('it');
+  $('#lgEn', mo.el).onclick = () => window.LANG !== 'en' && window.setLang('en');
   if ($('#sAcc', mo.el)) $('#sAcc', mo.el).onclick = () => { mo.close(); accountModal(); };
   if ($('#sReset', mo.el)) $('#sReset', mo.el).onclick = () => {
     const m2 = modal('<h2>♻️ Sicuro?</h2><p>Cancello tutti i tuoi progressi e ricomincio da capo?</p><div class="row center"><button class="btn red" id="y">Sì, cancella</button><button class="btn" id="n">Annulla</button></div>');
@@ -1110,10 +1130,14 @@ document.addEventListener('click', (e) => { if (e.target.closest('.btn, .tile, .
 // pausa automatica se l'app va in secondo piano (telefono bloccato, cambio app o scheda)
 document.addEventListener('visibilitychange', () => { if (document.hidden && game && game.state === 'playing' && game.o.onPause) game.o.onPause(); });
 let deferredPrompt = null;
-window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); deferredPrompt = e; $('#installBtn').classList.remove('hidden'); });
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); if ((window.ECHOES_CONFIG || {}).portal) return; deferredPrompt = e; $('#installBtn').classList.remove('hidden'); });
 $('#installBtn').onclick = async () => { if (!deferredPrompt) return; deferredPrompt.prompt(); await deferredPrompt.userChoice; deferredPrompt = null; $('#installBtn').classList.add('hidden'); };
-const APP_VERSION = '15';
-if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+const APP_VERSION = '17';
+// Versione per i portali di giochi (CrazyGames, Poki, ...): config.js con  portal: true
+// → niente login (i portali non lo permettono), salvataggio sul dispositivo, niente installazione come app.
+const PORTAL = !!(window.ECHOES_CONFIG || {}).portal;
+if (PORTAL && 'serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => r.unregister())).catch(() => {});
+if (!PORTAL && 'serviceWorker' in navigator && location.protocol !== 'file:') {
   window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => { reg.update(); setInterval(() => reg.update(), 30 * 60 * 1000); }).catch(() => {}));
   // quando arriva una versione nuova del gioco la pagina si ricarica da sola (mai durante una partita)
   let reloading = false;

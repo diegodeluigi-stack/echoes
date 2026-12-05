@@ -75,6 +75,12 @@ I progressi vengono **salvati nel cloud**, mentre **gilde e classifiche** sono c
 
 File online: `config.js` (impostazioni), `supabase.js` (libreria ufficiale Supabase v2.120.0, licenza MIT), `cloud.js` (accessi, salvataggi, gilde e classifiche), `online.js` (schermate), `supabase-setup.sql` (database), `privacy.html`, `termini.html`.
 
+## 🇬🇧 Lingue
+
+Il gioco è in **italiano e inglese**. La lingua si sceglie da sola in base al browser e si cambia in
+⚙️ Impostazioni → 🌐 Lingua · Language (oppure con `?lang=en` / `?lang=it` nell'indirizzo).
+La traduzione è in `i18n.js`: un dizionario italiano → inglese applicato a tutto ciò che compare a schermo.
+
 ## 🗄️ Il database
 
 | Requisito della consegna | Soluzione |
@@ -106,6 +112,8 @@ db.js                   schema E/R, dati iniziali, funzioni del database
 gfx.js                  grafica disegnata via codice: eroi, armi, monete, pet, uova, forzieri, cappelli
 game.js                 motore di gioco (Eco, nemici, forzieri, pet, potenziamenti)
 app.js                  pagine e interfaccia
+i18n.js                 versione inglese: traduce al volo testi, dati e scritte della battaglia
+og-image.jpg            immagine di anteprima quando il link viene condiviso
 icon*.png, icon.svg     icone dell'app
 er-diagram.*, er-estensioni.*, ER.md, schema.sql   documentazione del database
 ```

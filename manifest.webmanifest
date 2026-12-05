@@ -1,7 +1,7 @@
 {
   "name": "ECHOES · Arena del Tempo",
   "short_name": "ECHOES",
-  "description": "Il videogioco in cui il tuo passato combatte al tuo fianco.",
+  "description": "Il videogioco in cui il tuo passato combatte al tuo fianco · The game where your past fights by your side.",
   "lang": "it",
   "start_url": "./index.html",
   "scope": "./",

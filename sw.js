@@ -1,9 +1,9 @@
 /* Service worker: rende ECHOES installabile e giocabile anche offline */
-const VERSION = '15';
+const VERSION = '17';
 const CACHE = 'echoes-v' + VERSION;
 const ASSETS = [
   './', './index.html', './manifest.webmanifest', './style.css?v=' + VERSION,
-  './config.js?v=' + VERSION, './supabase.js?v=' + VERSION, './db.js?v=' + VERSION, './cloud.js?v=' + VERSION, './online.js?v=' + VERSION, './gfx.js?v=' + VERSION, './game.js?v=' + VERSION, './app.js?v=' + VERSION,
+  './config.js?v=' + VERSION, './i18n.js?v=' + VERSION, './supabase.js?v=' + VERSION, './db.js?v=' + VERSION, './cloud.js?v=' + VERSION, './online.js?v=' + VERSION, './gfx.js?v=' + VERSION, './game.js?v=' + VERSION, './app.js?v=' + VERSION,
   './icon.svg', './icon-192.png', './icon-512.png', './icon-maskable-512.png',
   './er-diagram.svg', './er-estensioni.svg', './schema.sql', './privacy.html', './termini.html',
 ];
